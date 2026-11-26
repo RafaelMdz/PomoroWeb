@@ -1,0 +1,10 @@
+:root {
+  --bg-primary: #ba4949;
+  --text-light: #ffffff;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  background-color: #f8f9fa;
+}
