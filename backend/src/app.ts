@@ -1,27 +1,50 @@
+// Crea la aplicación Express con sus middlewares y rutas
 import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import { env } from './config/env';
+import { HEALTH_CHECK_TIMEOUT_MS } from './config/db';
+import {
+  buildErrorResponse,
+  buildHealthSuccessResponse,
+  withTimeout,
+} from './shared/utils/http_response';
+import { errorMiddleware, notFoundMiddleware } from './shared/middlewares/error_middleware';
+import { taskRouter } from './modules/tasks';
 
-const app: Application = express();
+// dbChecker dice si la base de datos responde; healthTimeoutMs es el tiempo máximo de espera
+export const createApp = (
+  dbChecker: () => Promise<boolean>,
+  healthTimeoutMs: number = HEALTH_CHECK_TIMEOUT_MS
+): Application => {
+  const app = express();
 
-// Middlewares globales
-app.use(
-  cors({
-    origin: env.frontendUrl,
-    credentials: true,
-  })
-);
-app.use(express.json());
+  // Permite peticiones solo desde el frontend configurado
+  app.use(
+    cors({
+      origin: env.frontendUrl,
+      credentials: true,
+    })
+  );
+  // Convierte el cuerpo de las peticiones de JSON a objetos
+  app.use(express.json());
 
-// Ruta base de verificación (Healthcheck)
-app.get('/api/health', (_req: Request, res: Response) => {
-  res.status(200).json({
-    status: 'ok',
-    message: 'API Pomodoro funcionando correctamente',
-    timestamp: new Date().toISOString(),
+  // Responde 200 si la base de datos está disponible, o 503 si no lo está o tarda demasiado
+  app.get('/api/health', async (_req: Request, res: Response) => {
+    const isHealthy = await withTimeout(dbChecker(), healthTimeoutMs).catch(() => false);
+
+    if (isHealthy) {
+      res.status(200).json(buildHealthSuccessResponse(new Date()));
+      return;
+    }
+    res.status(503).json(buildErrorResponse(503, 'Servicio no disponible'));
   });
-});
 
-// Aquí se registrarán las rutas de los módulos en las siguientes etapas
+  // Rutas del módulo de tareas
+  app.use('/api/tasks', taskRouter);
 
-export default app;
+  // Estos dos deben ir al final: el 404 atrapa rutas inexistentes y el de errores atrapa los fallos
+  app.use(notFoundMiddleware);
+  app.use(errorMiddleware);
+
+  return app;
+};

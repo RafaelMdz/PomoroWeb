@@ -9,4 +9,4 @@ docs/constitution.md y la skill sdd.
 2. Escribe el código hasta que pasen.
 3. Ejecuta node --test y muéstrame el resultado.
 4. Marca $2 como hecha en tasks.md e indica qué RF cubre.
-Después PÁRATE. No empieces la siguiente tarea.
+Después PÁRATE. No empieces la siguiente tarea.impl

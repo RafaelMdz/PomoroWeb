@@ -1,10 +1,283 @@
+/* Estilos globales: fondo base y temporizador con efecto vidrio (glass) */
 :root {
-  --bg-primary: #ba4949;
-  --text-light: #ffffff;
+  --mode-start: #c0504d;
+  --mode-end: #7a2535;
 }
 
+/* El color del modo cubre toda la página, no solo el temporizador */
 body {
+  min-height: 100vh;
   margin: 0;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  background-color: #f8f9fa;
+  background: linear-gradient(160deg, var(--mode-start), var(--mode-end)) fixed;
+  color: #ffffff;
+}
+
+body[data-mode='short_break'] {
+  --mode-start: #2f9a8c;
+  --mode-end: #1c5b6e;
+}
+
+body[data-mode='long_break'] {
+  --mode-start: #4a7cc4;
+  --mode-end: #24406e;
+}
+
+.timer-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px;
+}
+
+/* Cabecera superior */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 24px 0;
+  font-weight: 600;
+}
+
+/* Tarea seleccionada, bajo el reloj */
+.active-task {
+  margin: -8px 0 16px;
+  font-size: 1.05rem;
+  color: rgba(255, 255, 255, 0.85);
+  text-align: center;
+}
+
+/* Barra inferior con el total de pomodoros */
+.summary-bar {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 auto 32px;
+  padding: 16px 28px;
+  width: fit-content;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tarjeta de vidrio: fondo translúcido con desenfoque y borde suave */
+.glass-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 28px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Pestañas de modo en forma de píldora */
+.mode-tabs {
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.mode-tab {
+  flex: 1;
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 4px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.9rem;
+}
+
+.mode-tab.active {
+  background: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* Reloj grande y ligero, con números de ancho fijo */
+.timer-display {
+  margin: 32px 0;
+  text-align: center;
+  font-size: clamp(4.5rem, 18vw, 7rem);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+}
+
+.timer-primary,
+.timer-secondary {
+  flex: 1;
+  border-radius: 18px;
+  padding: 14px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  transition: filter 0.2s ease;
+}
+
+.timer-primary {
+  border: 0;
+  background: #ffffff;
+  color: var(--mode-end);
+}
+
+.timer-secondary {
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.timer-primary:hover,
+.timer-secondary:hover {
+  filter: brightness(1.08);
+}
+
+/* Sección de tareas bajo el temporizador */
+.tasks-panel {
+  margin: 0 auto 32px;
+}
+
+.tasks-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+/* Botones de vidrio para acciones secundarias */
+.glass-button {
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 14px;
+  padding: 8px 14px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  transition: filter 0.2s ease;
+}
+
+.glass-button--strong {
+  border: 0;
+  background: #ffffff;
+  color: #1d1b2e;
+  font-weight: 600;
+}
+
+.glass-button:hover {
+  filter: brightness(1.1);
+}
+
+.task-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.task-input {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.task-input::placeholder {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.estimate-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.estimate-input {
+  width: 4.5rem;
+  padding: 6px 8px;
+  text-align: center;
+  font-weight: 600;
+  -moz-appearance: textfield;
+}
+
+/* Oculta las flechas nativas del campo numérico; se usan los botones de la app */
+.estimate-input::-webkit-outer-spin-button,
+.estimate-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.task-error {
+  margin: 0 0 12px;
+  color: #ffd7d7;
+}
+
+.task-empty {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.task-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.task-item--active .task-title {
+  font-weight: 700;
+}
+
+.task-icon-button {
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font-size: 1.1rem;
+}
+
+.task-name {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  text-align: left;
+}
+
+.task-title--done {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.task-progress {
+  color: rgba(255, 255, 255, 0.75);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Foco visible para el teclado */
+.mode-tab:focus-visible,
+.timer-primary:focus-visible,
+.timer-secondary:focus-visible,
+.glass-button:focus-visible,
+.task-icon-button:focus-visible,
+.task-name:focus-visible,
+.task-input:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+/* Respeta a quienes desactivan las animaciones */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

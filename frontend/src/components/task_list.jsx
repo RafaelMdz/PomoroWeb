@@ -1,0 +1,48 @@
+// Lista de tareas: marcar como terminada, seleccionar como activa, ver progreso y borrar
+const TaskList = ({ tasks, activeTaskId, onSelect, onToggleCompleted, onRemove }) => {
+  if (tasks.length === 0) {
+    return <p className="task-empty">Aún no tienes tareas. Agrega una para empezar.</p>;
+  }
+
+  return (
+    <ul className="task-list list-unstyled">
+      {tasks.map((task) => (
+        <li key={task.id} className={`task-item ${task.id === activeTaskId ? 'task-item--active' : ''}`}>
+          <button
+            type="button"
+            className="task-icon-button"
+            aria-label={task.isCompleted ? 'Desmarcar tarea' : 'Marcar tarea como terminada'}
+            onClick={() => onToggleCompleted(task)}
+          >
+            <i className={task.isCompleted ? 'bi bi-check-circle-fill' : 'bi bi-circle'}></i>
+          </button>
+
+          <button
+            type="button"
+            className="task-name"
+            aria-pressed={task.id === activeTaskId}
+            onClick={() => onSelect(task.id)}
+          >
+            <span className={task.isCompleted ? 'task-title task-title--done' : 'task-title'}>
+              {task.title}
+            </span>
+            <span className="task-progress">
+              {task.completedPomodoros} / {task.estimatedPomodoros}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="task-icon-button"
+            aria-label="Eliminar tarea"
+            onClick={() => onRemove(task)}
+          >
+            <i className="bi bi-trash"></i>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+export default TaskList;
