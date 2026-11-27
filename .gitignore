@@ -1,0 +1,21 @@
+# Dependencias
+node_modules/
+
+# Variables de entorno con credenciales (no subir nunca)
+.env
+.env.*
+!.env.example
+
+# Compilaciones
+dist/
+build/
+
+# Archivos del sistema y del editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
