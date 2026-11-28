@@ -7,10 +7,13 @@ import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import './styles/global.css';
 import App from './App.jsx';
+import { AuthProvider } from './context/auth_context.jsx';
 
 // Monta la aplicación dentro del elemento <div id="root"> de index.html
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <AuthProvider>
+      <App />
+    </AuthProvider>
   </React.StrictMode>
 );

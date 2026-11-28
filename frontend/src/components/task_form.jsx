@@ -1,4 +1,4 @@
-// Formulario para crear una tarea con nombre y pomodoros estimados
+// Formulario para crear o editar una tarea con nombre y pomodoros estimados
 import { useState } from 'react';
 
 // Convierte cualquier valor en un entero de al menos 1; si no es válido, devuelve 1
@@ -7,10 +7,14 @@ const toPositiveInteger = (value) => {
   return Number.isFinite(number) && number >= 1 ? number : 1;
 };
 
-const TaskForm = ({ onSave, onCancel }) => {
-  const [title, setTitle] = useState('');
-  const [estimatedPomodoros, setEstimatedPomodoros] = useState('1');
+const TaskForm = ({ initialTask = null, onSave, onCancel }) => {
+  const [title, setTitle] = useState(initialTask?.title ?? '');
+  const [estimatedPomodoros, setEstimatedPomodoros] = useState(
+    String(initialTask?.estimatedPomodoros ?? 1)
+  );
   const [errorMessage, setErrorMessage] = useState('');
+
+  const isEditing = Boolean(initialTask);
 
   // Sube o baja los pomodoros estimados con los botones
   const changeEstimate = (change) => {
@@ -38,7 +42,7 @@ const TaskForm = ({ onSave, onCancel }) => {
   };
 
   return (
-    <form className="task-form" onSubmit={handleSubmit}>
+    <form className="task-form" onSubmit={handleSubmit} aria-label={isEditing ? 'Editar tarea' : 'Nueva tarea'}>
       <input
         className="task-input"
         type="text"
@@ -75,7 +79,7 @@ const TaskForm = ({ onSave, onCancel }) => {
           Cancelar
         </button>
         <button type="submit" className="glass-button glass-button--strong">
-          Guardar
+          {isEditing ? 'Guardar cambios' : 'Guardar'}
         </button>
       </div>
     </form>

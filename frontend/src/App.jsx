@@ -1,30 +1,92 @@
-// Componente raíz: une la cabecera, el temporizador, la tarea activa y la lista de tareas
+// Componente raíz: temporizador, cuenta del usuario y lista de tareas
 import { useEffect, useState } from 'react';
 import Navbar from './components/navbar.jsx';
 import Timer from './components/timer.jsx';
 import TaskForm from './components/task_form.jsx';
 import TaskList from './components/task_list.jsx';
+import AuthScreen from './components/auth_screen.jsx';
+import { useAuth } from './context/auth_context.jsx';
 import { taskApi } from './services/api.js';
 
 const App = () => {
+  const { isAuthenticated, clearSession } = useAuth();
   const [tasks, setTasks] = useState([]);
   const [activeTaskId, setActiveTaskId] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingTaskId, setEditingTaskId] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Carga las tareas al abrir la aplicación
+  // Si la sesión expiró (401), la limpia y vuelve a la pantalla de acceso
+  const handleApiError = (error) => {
+    if (error.statusCode === 401) {
+      clearSession();
+      return;
+    }
+    setErrorMessage(error.message);
+  };
+
+  // Carga las tareas con sesión activa y las limpia al cerrar sesión o eliminar la cuenta
   useEffect(() => {
+    if (!isAuthenticated) {
+      setTasks([]);
+      setActiveTaskId(null);
+      setIsFormOpen(false);
+      setEditingTaskId(null);
+      setErrorMessage('');
+      return undefined;
+    }
+
+    let isActive = true;
     taskApi
       .list()
-      .then(setTasks)
-      .catch((error) => setErrorMessage(error.message));
-  }, []);
+      .then((list) => {
+        if (isActive) {
+          setTasks(list);
+        }
+      })
+      .catch((error) => {
+        if (isActive) {
+          handleApiError(error);
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [isAuthenticated]);
 
   // Guarda la tarea nueva y cierra el formulario
   const createTask = async (input) => {
     const newTask = await taskApi.create(input);
     setTasks((current) => [...current, newTask]);
     setIsFormOpen(false);
+    setErrorMessage('');
+  };
+
+  // Guarda los cambios de la tarea en edición y cierra el formulario
+  const updateTask = async (input) => {
+    const updatedTask = await taskApi.update(editingTaskId, input);
+    setTasks((current) => current.map((item) => (item.id === updatedTask.id ? updatedTask : item)));
+    setEditingTaskId(null);
+    setErrorMessage('');
+  };
+
+  // Abre el formulario para crear y cierra el de edición
+  const startCreating = () => {
+    setEditingTaskId(null);
+    setIsFormOpen(true);
+  };
+
+  // Abre el formulario con los datos de la tarea que se va a editar
+  const startEditing = (task) => {
+    setIsFormOpen(false);
+    setEditingTaskId(task.id);
+  };
+
+  // Cierra cualquier formulario abierto
+  const closeForm = () => {
+    setIsFormOpen(false);
+    setEditingTaskId(null);
   };
 
   const toggleCompleted = async (task) => {
@@ -32,7 +94,7 @@ const App = () => {
       const updatedTask = await taskApi.setCompleted(task.id, !task.isCompleted);
       setTasks((current) => current.map((item) => (item.id === updatedTask.id ? updatedTask : item)));
     } catch (error) {
-      setErrorMessage(error.message);
+      handleApiError(error);
     }
   };
 
@@ -43,8 +105,11 @@ const App = () => {
       if (activeTaskId === task.id) {
         setActiveTaskId(null);
       }
+      if (editingTaskId === task.id) {
+        setEditingTaskId(null);
+      }
     } catch (error) {
-      setErrorMessage(error.message);
+      handleApiError(error);
     }
   };
 
@@ -57,51 +122,69 @@ const App = () => {
       const updatedTask = await taskApi.addPomodoro(activeTaskId);
       setTasks((current) => current.map((item) => (item.id === updatedTask.id ? updatedTask : item)));
     } catch (error) {
-      setErrorMessage(error.message);
+      handleApiError(error);
     }
   };
 
   const activeTask = tasks.find((task) => task.id === activeTaskId);
+  const editingTask = tasks.find((task) => task.id === editingTaskId) ?? null;
+  const isTaskFormOpen = isFormOpen || Boolean(editingTask);
   const totalCompleted = tasks.reduce((sum, task) => sum + task.completedPomodoros, 0);
   const totalEstimated = tasks.reduce((sum, task) => sum + task.estimatedPomodoros, 0);
 
   return (
-    <>
+    <div className={isAuthenticated ? 'app-shell' : 'app-shell app-shell--auth'}>
       <Navbar />
 
-      <Timer onPomodoroFinished={completePomodoro} />
+      {!isAuthenticated ? (
+        <main className="auth-main">
+          <AuthScreen />
+        </main>
+      ) : (
+        <>
+          <Timer onPomodoroFinished={completePomodoro} />
 
-      {activeTask && <p className="active-task">{activeTask.title}</p>}
+          {activeTask && <p className="active-task">{activeTask.title}</p>}
 
-      <section className="glass-card tasks-panel">
-        <div className="d-flex justify-content-between align-items-center mb-3">
-          <h2 className="tasks-title">Tareas</h2>
-          {!isFormOpen && (
-            <button type="button" className="glass-button" onClick={() => setIsFormOpen(true)}>
-              Agregar tarea
-            </button>
-          )}
-        </div>
+          <section className="glass-card tasks-panel">
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h2 className="tasks-title">Tareas</h2>
+              {!isTaskFormOpen && (
+                <button type="button" className="glass-button" onClick={startCreating}>
+                  Agregar tarea
+                </button>
+              )}
+            </div>
 
-        {isFormOpen && <TaskForm onSave={createTask} onCancel={() => setIsFormOpen(false)} />}
+            {isTaskFormOpen && (
+              <TaskForm
+                key={editingTask ? `edit-${editingTask.id}` : 'new'}
+                initialTask={editingTask}
+                onSave={editingTask ? updateTask : createTask}
+                onCancel={closeForm}
+              />
+            )}
 
-        {errorMessage && <p className="task-error" role="alert">{errorMessage}</p>}
+            {errorMessage && <p className="task-error" role="alert">{errorMessage}</p>}
 
-        <TaskList
-          tasks={tasks}
-          activeTaskId={activeTaskId}
-          onSelect={setActiveTaskId}
-          onToggleCompleted={toggleCompleted}
-          onRemove={removeTask}
-        />
-      </section>
+            <TaskList
+              tasks={tasks}
+              activeTaskId={activeTaskId}
+              onSelect={setActiveTaskId}
+              onToggleCompleted={toggleCompleted}
+              onEdit={startEditing}
+              onRemove={removeTask}
+            />
+          </section>
 
-      <footer className="glass-card summary-bar">
-        <span>Pomos:</span>
-        <strong>{totalCompleted}</strong>
-        <span>/ {totalEstimated}</span>
-      </footer>
-    </>
+          <footer className="glass-card summary-bar">
+            <span>Pomos:</span>
+            <strong>{totalCompleted}</strong>
+            <span>/ {totalEstimated}</span>
+          </footer>
+        </>
+      )}
+    </div>
   );
 };
 

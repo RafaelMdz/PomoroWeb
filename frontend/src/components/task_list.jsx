@@ -1,5 +1,5 @@
-// Lista de tareas: marcar como terminada, seleccionar como activa, ver progreso y borrar
-const TaskList = ({ tasks, activeTaskId, onSelect, onToggleCompleted, onRemove }) => {
+// Lista de tareas: marcar como terminada, seleccionar como activa, ver progreso, editar y borrar
+const TaskList = ({ tasks, activeTaskId, onSelect, onToggleCompleted, onEdit, onRemove }) => {
   if (tasks.length === 0) {
     return <p className="task-empty">Aún no tienes tareas. Agrega una para empezar.</p>;
   }
@@ -31,14 +31,25 @@ const TaskList = ({ tasks, activeTaskId, onSelect, onToggleCompleted, onRemove }
             </span>
           </button>
 
-          <button
-            type="button"
-            className="task-icon-button"
-            aria-label="Eliminar tarea"
-            onClick={() => onRemove(task)}
-          >
-            <i className="bi bi-trash"></i>
-          </button>
+          <div className="task-actions">
+            <button
+              type="button"
+              className="task-icon-button"
+              aria-label="Editar tarea"
+              onClick={() => onEdit(task)}
+            >
+              <i className="bi bi-pencil"></i>
+            </button>
+
+            <button
+              type="button"
+              className="task-icon-button"
+              aria-label="Eliminar tarea"
+              onClick={() => onRemove(task)}
+            >
+              <i className="bi bi-trash"></i>
+            </button>
+          </div>
         </li>
       ))}
     </ul>

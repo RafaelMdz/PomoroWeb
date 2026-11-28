@@ -1,4 +1,4 @@
-// Consultas SQL de la tabla task (solo se usan desde el servicio del módulo)
+// Consultas SQL de la tabla task aisladas por user_id (solo se usan desde el servicio del módulo)
 import { pool } from '../../config/db';
 import type { Task, TaskRow } from './task_types';
 
@@ -17,61 +17,80 @@ const mapRowToTask = (row: TaskRow): Task => ({
 const firstTaskOrNull = (rows: TaskRow[]): Task | null => (rows[0] ? mapRowToTask(rows[0]) : null);
 
 const taskRepository = {
-  // Lista las tareas activas (no borradas), de la más antigua a la más nueva
-  findAll: async (): Promise<Task[]> => {
+  // Lista las tareas activas del usuario, de la más antigua a la más nueva
+  findAll: async (userId: number): Promise<Task[]> => {
     const result = await pool.query<TaskRow>(
       `SELECT id, title, estimated_pomodoros, completed_pomodoros, is_completed, created_at, updated_at
        FROM task
-       WHERE state_task = true
-       ORDER BY created_at ASC`
+       WHERE state_task = true AND user_id = $1
+       ORDER BY created_at ASC`,
+      [userId]
     );
     return result.rows.map(mapRowToTask);
   },
 
-  // Guarda una tarea nueva y devuelve la tarea creada
-  create: async (title: string, estimatedPomodoros: number): Promise<Task> => {
+  // Guarda una tarea nueva asignada al usuario y devuelve la tarea creada
+  create: async (userId: number, title: string, estimatedPomodoros: number): Promise<Task> => {
     const result = await pool.query<TaskRow>(
-      `INSERT INTO task (title, estimated_pomodoros)
-       VALUES ($1, $2)
+      `INSERT INTO task (user_id, title, estimated_pomodoros)
+       VALUES ($1, $2, $3)
        RETURNING id, title, estimated_pomodoros, completed_pomodoros, is_completed, created_at, updated_at`,
-      [title, estimatedPomodoros]
+      [userId, title, estimatedPomodoros]
     );
     return mapRowToTask(result.rows[0]);
   },
 
-  // Marca o desmarca una tarea como terminada
-  setCompleted: async (id: number, isCompleted: boolean): Promise<Task | null> => {
+  // Modifica el nombre y los pomodoros estimados de una tarea activa del usuario
+  update: async (
+    userId: number,
+    id: number,
+    title: string,
+    estimatedPomodoros: number
+  ): Promise<Task | null> => {
     const result = await pool.query<TaskRow>(
       `UPDATE task
-       SET is_completed = $2
-       WHERE id = $1 AND state_task = true
+       SET title = $3, estimated_pomodoros = $4
+       WHERE id = $1 AND user_id = $2 AND state_task = true
        RETURNING id, title, estimated_pomodoros, completed_pomodoros, is_completed, created_at, updated_at`,
-      [id, isCompleted]
+      [id, userId, title, estimatedPomodoros]
     );
     return firstTaskOrNull(result.rows);
   },
 
-  // Suma un pomodoro completado a la tarea
-  incrementCompletedPomodoros: async (id: number): Promise<Task | null> => {
+  // Marca o desmarca una tarea del usuario como terminada
+  setCompleted: async (userId: number, id: number, isCompleted: boolean): Promise<Task | null> => {
+    const result = await pool.query<TaskRow>(
+      `UPDATE task
+       SET is_completed = $3
+       WHERE id = $1 AND user_id = $2 AND state_task = true
+       RETURNING id, title, estimated_pomodoros, completed_pomodoros, is_completed, created_at, updated_at`,
+      [id, userId, isCompleted]
+    );
+    return firstTaskOrNull(result.rows);
+  },
+
+  // Suma un pomodoro completado a una tarea del usuario
+  incrementCompletedPomodoros: async (userId: number, id: number): Promise<Task | null> => {
     const result = await pool.query<TaskRow>(
       `UPDATE task
        SET completed_pomodoros = completed_pomodoros + 1
-       WHERE id = $1 AND state_task = true
+       WHERE id = $1 AND user_id = $2 AND state_task = true
        RETURNING id, title, estimated_pomodoros, completed_pomodoros, is_completed, created_at, updated_at`,
-      [id]
+      [id, userId]
     );
     return firstTaskOrNull(result.rows);
   },
 
-  // Borrado lógico: la tarea queda con state_task = false. Devuelve true si la tarea existía
-  softDelete: async (id: number): Promise<boolean> => {
-    const result = await pool.query(
+  // Borrado lógico de una tarea del usuario: queda con state_task = false. Devuelve true si existía
+  softDelete: async (userId: number, id: number): Promise<boolean> => {
+    const result = await pool.query<{ id: string }>(
       `UPDATE task
        SET state_task = false
-       WHERE id = $1 AND state_task = true`,
-      [id]
+       WHERE id = $1 AND user_id = $2 AND state_task = true
+       RETURNING id`,
+      [id, userId]
     );
-    return (result.rowCount ?? 0) > 0;
+    return result.rows.length > 0;
   },
 };
 

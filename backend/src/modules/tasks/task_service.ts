@@ -1,11 +1,18 @@
-// Reglas de negocio y validación de las tareas
+// Reglas de negocio y validación de las tareas por usuario
 import taskRepository from './task_repository';
-import { CreateTaskInput, Task, TaskError } from './task_types';
+import { CreateTaskInput, Task, TaskError, UpdateTaskInput } from './task_types';
 
-// Revisa que el id sea un número entero positivo
+// Revisa que el id de la tarea sea un número entero positivo
 const assertValidId = (id: number): void => {
   if (!Number.isInteger(id) || id <= 0) {
     throw new TaskError(400, 'Identificador de tarea inválido');
+  }
+};
+
+// Revisa que el id del usuario sea un número entero positivo
+const assertValidUserId = (userId: number): void => {
+  if (!Number.isInteger(userId) || userId <= 0) {
+    throw new TaskError(400, 'Identificador de usuario inválido');
   }
 };
 
@@ -25,7 +32,7 @@ const assertValidEstimate = (estimate: unknown): number => {
   return estimate;
 };
 
-// Si la tarea no existe (o ya fue borrada) lanza error 404
+// Si la tarea no existe (o pertenece a otro usuario o fue borrada) lanza error 404
 const ensureTaskFound = (task: Task | null): Task => {
   if (!task) {
     throw new TaskError(404, 'Tarea no encontrada');
@@ -34,37 +41,54 @@ const ensureTaskFound = (task: Task | null): Task => {
 };
 
 const taskService = {
-  // Devuelve todas las tareas activas
-  list: async (): Promise<Task[]> => taskRepository.findAll(),
+  // Devuelve todas las tareas activas del usuario
+  list: async (userId: number): Promise<Task[]> => {
+    assertValidUserId(userId);
+    return taskRepository.findAll(userId);
+  },
 
-  // Crea una tarea validando el nombre y los pomodoros estimados (por defecto 1)
-  create: async (input: CreateTaskInput): Promise<Task> => {
+  // Crea una tarea del usuario validando el nombre y los pomodoros estimados (por defecto 1)
+  create: async (userId: number, input: CreateTaskInput): Promise<Task> => {
+    assertValidUserId(userId);
     const title = cleanTitle(input.title);
     const estimatedPomodoros =
       input.estimatedPomodoros === undefined ? 1 : assertValidEstimate(input.estimatedPomodoros);
 
-    return taskRepository.create(title, estimatedPomodoros);
+    return taskRepository.create(userId, title, estimatedPomodoros);
   },
 
-  // Marca o desmarca una tarea como terminada
-  setCompleted: async (id: number, isCompleted: unknown): Promise<Task> => {
+  // Modifica el nombre y los pomodoros estimados de una tarea activa del usuario
+  update: async (userId: number, id: number, input: UpdateTaskInput): Promise<Task> => {
+    assertValidUserId(userId);
+    assertValidId(id);
+    const title = cleanTitle(input.title);
+    const estimatedPomodoros = assertValidEstimate(input.estimatedPomodoros);
+
+    return ensureTaskFound(await taskRepository.update(userId, id, title, estimatedPomodoros));
+  },
+
+  // Marca o desmarca una tarea del usuario como terminada
+  setCompleted: async (userId: number, id: number, isCompleted: unknown): Promise<Task> => {
+    assertValidUserId(userId);
     assertValidId(id);
     if (typeof isCompleted !== 'boolean') {
       throw new TaskError(400, 'El estado de la tarea debe ser verdadero o falso');
     }
-    return ensureTaskFound(await taskRepository.setCompleted(id, isCompleted));
+    return ensureTaskFound(await taskRepository.setCompleted(userId, id, isCompleted));
   },
 
-  // Suma un pomodoro completado a la tarea
-  addCompletedPomodoro: async (id: number): Promise<Task> => {
+  // Suma un pomodoro completado a una tarea del usuario
+  addCompletedPomodoro: async (userId: number, id: number): Promise<Task> => {
+    assertValidUserId(userId);
     assertValidId(id);
-    return ensureTaskFound(await taskRepository.incrementCompletedPomodoros(id));
+    return ensureTaskFound(await taskRepository.incrementCompletedPomodoros(userId, id));
   },
 
-  // Borra la tarea de forma lógica
-  remove: async (id: number): Promise<void> => {
+  // Borra de forma lógica una tarea del usuario
+  remove: async (userId: number, id: number): Promise<void> => {
+    assertValidUserId(userId);
     assertValidId(id);
-    const removed = await taskRepository.softDelete(id);
+    const removed = await taskRepository.softDelete(userId, id);
     if (!removed) {
       throw new TaskError(404, 'Tarea no encontrada');
     }

@@ -3,7 +3,7 @@ description: Implementa una tarea respetando la constitución y el estilo del pr
 agent: build
 ---
 Implementa SOLO la tarea: $ARGUMENTS
-
+Usa las Skills que tengas disponibles que consideres para que te ayuden a realizar la tarea.
 Lee primero `docs/constitution.md`, `AGENTS.md` y `MEMORY.md`.
 
 Reglas:

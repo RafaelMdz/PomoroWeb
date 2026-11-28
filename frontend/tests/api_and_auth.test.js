@@ -1,0 +1,219 @@
+// Pruebas del cliente HTTP (authApi, taskApi.update) y del almacenamiento de sesión
+import { afterEach, beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  apiRequest,
+  authApi,
+  clearStoredSession,
+  readStoredSession,
+  saveStoredSession,
+  taskApi,
+} from '../src/services/api.js';
+
+// Simula localStorage en Node para probar sin navegador
+const createFakeStorage = () => {
+  const store = new Map();
+  return {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+    removeItem: (key) => store.delete(key),
+    clear: () => store.clear(),
+  };
+};
+
+const originalFetch = globalThis.fetch;
+
+beforeEach(() => {
+  globalThis.localStorage = createFakeStorage();
+});
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+describe('almacenamiento de sesión en localStorage', () => {
+  test('saveStoredSession guarda token y user, y readStoredSession los recupera', () => {
+    const session = {
+      token: 'jwt-123',
+      user: { id: 4, email: 'ana@correo.com', username: 'ana_dev' },
+    };
+
+    saveStoredSession(session);
+
+    assert.equal(globalThis.localStorage.getItem('token'), 'jwt-123');
+    assert.deepEqual(readStoredSession(), session);
+  });
+
+  test('clearStoredSession borra tanto el token como el usuario y soporta JSON corrupto', () => {
+    globalThis.localStorage.setItem('token', 'jwt-123');
+    globalThis.localStorage.setItem('user', '{invalido');
+
+    assert.equal(readStoredSession(), null);
+
+    clearStoredSession();
+    assert.equal(globalThis.localStorage.getItem('token'), null);
+    assert.equal(globalThis.localStorage.getItem('user'), null);
+  });
+
+  test('readStoredSession devuelve null si el usuario guardado no tiene un id numérico', () => {
+    globalThis.localStorage.setItem('token', 'jwt-123');
+    globalThis.localStorage.setItem('user', JSON.stringify({ username: 'ana_dev' }));
+
+    assert.equal(readStoredSession(), null);
+  });
+});
+
+describe('apiRequest', () => {
+  test('lanza un error con el mensaje del servidor y su statusCode', async () => {
+    globalThis.fetch = async () => ({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        statusCode: 409,
+        error: true,
+        message: 'El correo o el nombre de usuario ya está registrado',
+      }),
+    });
+
+    await assert.rejects(
+      apiRequest('/auth/register', { method: 'POST', body: '{}' }),
+      (error) =>
+        error.message === 'El correo o el nombre de usuario ya está registrado' &&
+        error.statusCode === 409
+    );
+  });
+});
+
+describe('authApi y taskApi.update', () => {
+  test('authApi.register envía POST /auth/register y devuelve data', async () => {
+    let calledUrl = '';
+    let calledOptions = null;
+
+    globalThis.fetch = async (url, options) => {
+      calledUrl = url;
+      calledOptions = options;
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({
+          status: 'ok',
+          data: {
+            token: 'jwt-nuevo',
+            user: { id: 1, email: 'ana@correo.com', username: 'ana_dev' },
+          },
+        }),
+      };
+    };
+
+    const result = await authApi.register({
+      email: 'ana@correo.com',
+      username: 'ana_dev',
+      password: 'password123',
+    });
+
+    assert.ok(calledUrl.endsWith('/auth/register'));
+    assert.equal(calledOptions.method, 'POST');
+    assert.equal(result.token, 'jwt-nuevo');
+    assert.equal(result.user.username, 'ana_dev');
+  });
+
+  test('authApi.login envía POST /auth/login y devuelve data', async () => {
+    let calledUrl = '';
+
+    globalThis.fetch = async (url) => {
+      calledUrl = url;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: 'ok',
+          data: {
+            token: 'jwt-login',
+            user: { id: 2, email: 'ana@correo.com', username: 'ana_dev' },
+          },
+        }),
+      };
+    };
+
+    const result = await authApi.login({ identifier: 'ana_dev', password: 'password123' });
+
+    assert.ok(calledUrl.endsWith('/auth/login'));
+    assert.equal(result.token, 'jwt-login');
+  });
+
+  test('authApi.logout y authApi.deleteAccount envían el token Bearer guardado', async () => {
+    globalThis.localStorage.setItem('token', 'jwt-activo');
+    const calls = [];
+
+    globalThis.fetch = async (url, options) => {
+      calls.push({ url, method: options.method, auth: options.headers.Authorization });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'ok', message: 'ok' }),
+      };
+    };
+
+    await authApi.logout();
+    await authApi.deleteAccount();
+
+    assert.equal(calls.length, 2);
+    assert.ok(calls[0].url.endsWith('/auth/logout'));
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(calls[0].auth, 'Bearer jwt-activo');
+    assert.ok(calls[1].url.endsWith('/auth/account'));
+    assert.equal(calls[1].method, 'DELETE');
+    assert.equal(calls[1].auth, 'Bearer jwt-activo');
+  });
+
+  test('taskApi.update envía PATCH /tasks/:id con title y estimatedPomodoros y devuelve la tarea', async () => {
+    globalThis.localStorage.setItem('token', 'jwt-activo');
+    let calledUrl = '';
+    let calledOptions = null;
+
+    globalThis.fetch = async (url, options) => {
+      calledUrl = url;
+      calledOptions = options;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: 'ok',
+          data: { id: 15, title: 'Editada', estimatedPomodoros: 4 },
+        }),
+      };
+    };
+
+    const updated = await taskApi.update(15, { title: 'Editada', estimatedPomodoros: 4 });
+
+    assert.ok(calledUrl.endsWith('/tasks/15'));
+    assert.equal(calledOptions.method, 'PATCH');
+    assert.deepEqual(JSON.parse(calledOptions.body), {
+      title: 'Editada',
+      estimatedPomodoros: 4,
+    });
+    assert.equal(updated.title, 'Editada');
+    assert.equal(updated.estimatedPomodoros, 4);
+  });
+
+  test('taskApi.list y taskApi.remove usan la ruta y el método correctos', async () => {
+    const calls = [];
+
+    globalThis.fetch = async (url, options = {}) => {
+      calls.push({ url, method: options.method ?? 'GET' });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'ok', data: [] }),
+      };
+    };
+
+    await taskApi.list();
+    await taskApi.remove(9);
+
+    assert.ok(calls[0].url.endsWith('/tasks'));
+    assert.equal(calls[0].method, 'GET');
+    assert.ok(calls[1].url.endsWith('/tasks/9/softDelete'));
+    assert.equal(calls[1].method, 'PATCH');
+  });
+});

@@ -18,6 +18,12 @@ export interface CreateTaskInput {
   estimatedPomodoros?: number;
 }
 
+// Datos necesarios para editar el nombre y los pomodoros estimados de una tarea
+export interface UpdateTaskInput {
+  title: string;
+  estimatedPomodoros: number;
+}
+
 // Fila tal como la devuelve PostgreSQL (uso interno del módulo)
 export interface TaskRow {
   id: string;

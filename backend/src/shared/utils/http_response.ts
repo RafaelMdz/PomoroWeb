@@ -35,13 +35,17 @@ export const buildErrorResponse = (statusCode: number, message: string): ErrorBo
   message,
 });
 
-// Decide el código y mensaje a enviar según el error: JSON mal formado es 400, cualquier otro es 500
+// Decide el código y mensaje a enviar según el error: JSON mal formado es 400, cuerpo enorme es 413 y cualquier otro es 500
 export const classifyError = (err: unknown): ClassifiedError => {
   if (err instanceof AppError) {
     return { statusCode: err.statusCode, message: err.message };
   }
-  if ((err as { type?: string })?.type === 'entity.parse.failed') {
+  const errorType = (err as { type?: string })?.type;
+  if (errorType === 'entity.parse.failed') {
     return { statusCode: 400, message: 'Formato de solicitud inválido' };
+  }
+  if (errorType === 'entity.too.large') {
+    return { statusCode: 413, message: 'La solicitud es demasiado grande' };
   }
   return { statusCode: 500, message: 'Error interno del servidor' };
 };

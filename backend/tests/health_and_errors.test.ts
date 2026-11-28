@@ -66,6 +66,17 @@ test('classifyError clasifica un JSON mal formado como 400', () => {
   });
 });
 
+test('classifyError clasifica un cuerpo demasiado grande como 413', () => {
+  const tooLargeError = Object.assign(new Error('request entity too large'), {
+    type: 'entity.too.large',
+  });
+
+  assert.deepEqual(classifyError(tooLargeError), {
+    statusCode: 413,
+    message: 'La solicitud es demasiado grande',
+  });
+});
+
 test('classifyError clasifica cualquier otro error como 500 sin filtrar detalles', () => {
   const result = classifyError(new Error('detalle secreto de SQL'));
 
