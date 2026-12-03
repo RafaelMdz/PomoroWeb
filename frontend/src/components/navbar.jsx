@@ -10,7 +10,13 @@ const NOTIFICATION_STATES = {
   unsupported: { label: 'Tu navegador no admite notificaciones', icon: 'bi-bell-slash' },
 };
 
-const Navbar = ({ notificationPermission = 'default', onEnableNotifications }) => {
+const Navbar = ({
+  notificationPermission = 'default',
+  onEnableNotifications,
+  isSoundMuted = false,
+  isSoundSupported = true,
+  onToggleSound,
+}) => {
   const { user, isAuthenticated, logout, deleteAccount } = useAuth();
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -21,6 +27,14 @@ const Navbar = ({ notificationPermission = 'default', onEnableNotifications }) =
     isNotificationEnabled ||
     notificationPermission === 'denied' ||
     notificationPermission === 'unsupported';
+
+  const soundLabel = !isSoundSupported
+    ? 'Tu navegador no admite sonidos'
+    : isSoundMuted
+      ? 'Activar sonidos'
+      : 'Silenciar sonidos';
+  const soundIcon =
+    !isSoundSupported || isSoundMuted ? 'bi-volume-mute-fill' : 'bi-volume-up-fill';
 
   // Cierra la sesión local y en el servidor
   const handleLogout = async () => {
@@ -54,6 +68,17 @@ const Navbar = ({ notificationPermission = 'default', onEnableNotifications }) =
 
       {isAuthenticated && (
         <div className="app-user">
+          <button
+            type="button"
+            className={`app-user__toggle sound-button ${isSoundMuted ? 'sound-button--muted' : ''}`}
+            onClick={onToggleSound}
+            disabled={!isSoundSupported}
+            title={soundLabel}
+            aria-label={soundLabel}
+          >
+            <i className={`bi ${soundIcon}`}></i>
+          </button>
+
           <button
             type="button"
             className={`app-user__toggle notification-button ${

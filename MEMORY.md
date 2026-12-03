@@ -3,9 +3,9 @@
 ## Estado actual
 - **Etapa 1 (en curso, sin aprobar):** las 6 tareas están implementadas y se corrigieron los detalles pedidos. Falta la revisión visual en el navegador y la aprobación de la etapa.
 - **Etapa 2 (en curso):** base de datos lista (el usuario ejecutó el script: tabla `app_user`, columna `task.user_id`, índices parciales). Las 8 tareas están completadas; falta la revisión visual y la aprobación de la etapa.
-- **Etapa 3 (en curso):** T1, T2, T3, T4 y T5 completadas. T1: módulo `projects` y scripts SQL. T2: tareas asociadas a proyectos. T3: motor de sesiones backend y planificador. T4: temporizador frontend persistente, contador diario y aviso al reabrir. T5: notificaciones locales del navegador con la app abierta. La base ya tiene `project`, `focus_session` y el trigger `focus_session_increment_task` (verificado); faltan los triggers `project_set_updated_at` y `focus_session_set_updated_at` (no bloquean T4 ni T5). El resto de tareas de la etapa sigue pendiente.
+- **Etapa 3 (en curso):** T1, T2, T3, T4, T5 y T6 completadas. T1: módulo `projects` y scripts SQL. T2: tareas asociadas a proyectos. T3: motor de sesiones backend y planificador. T4: temporizador frontend persistente, contador diario y aviso al reabrir. T5: notificaciones locales del navegador con la app abierta. T6: sonidos de fin de sesión con Web Audio y control de silencio. La base ya tiene `project`, `focus_session` y el trigger `focus_session_increment_task` (verificado); faltan los triggers `project_set_updated_at` y `focus_session_set_updated_at` (no bloquean T4, T5 ni T6). El resto de tareas de la etapa sigue pendiente.
 - **Spec 001** (Verificación de Estado del Sistema y Manejo de Errores): implementada. Archivos en `specs/001-estado-y-errores/` (`spec.md`, `plan.md`, `tasks.md`).
-- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1; crear los triggers `project_set_updated_at` y `focus_session_set_updated_at` que faltan en la base; T6: sonidos al terminar las sesiones.
+- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1; crear los triggers `project_set_updated_at` y `focus_session_set_updated_at` que faltan en la base; T7: reportes backend por semana, mes, año y 5 años.
 
 ## Etapa 1: tareas
 1. **Infraestructura backend y conexión a BD:** hecha. Arranque sin bloquearse por la BD (`backend/src/server.ts`), verificación con `SELECT 1` y timeout de 5 s (`backend/src/config/db.ts`). Confirmado en uso con Insomnia.
@@ -116,6 +116,17 @@
    - `frontend/src/styles/global.css`: estilos del botón de campana.
    - Pruebas: `frontend/tests/notifications.test.js` (11 pruebas nuevas; 34 en total).
 
+6. **T6. Sonidos de fin de sesión (hecha):**
+   - `frontend/src/utils/sounds.js`: sonidos generados con la Web Audio API, sin archivos ni dependencias nuevas.
+   - Patrones distintos para pomodoro, descanso corto y descanso largo; un tipo desconocido usa un tono genérico.
+   - `createSoundPlayer` comparte un solo `AudioContext`, reanuda el audio tras una interacción del usuario (`unlock`) y reproduce las notas con entrada y salida suaves.
+   - Silencio guardado en `localStorage` del navegador (`pomodoro_sound_muted`); `readSoundMuted` y `saveSoundMuted` toleran errores de almacenamiento.
+   - Sin Web Audio o con el audio bloqueado, la app sigue funcionando sin sonido.
+   - `frontend/src/App.jsx`: reproduce el sonido en `onSessionCompleted`, reanuda el audio al pulsar Iniciar o Saltar y permite activar o silenciar los sonidos.
+   - `frontend/src/components/navbar.jsx`: botón de altavoz con estados activar/silenciar y aviso si el navegador no admite audio.
+   - `frontend/src/styles/global.css`: estilos del botón de altavoz.
+   - Pruebas: `frontend/tests/sounds.test.js` (10 pruebas nuevas; 44 en total).
+
 ## Endpoints de autenticación
 - `POST /api/auth/register`: crea una cuenta (`email`, `username`, `password`) y devuelve `{ user, token }`.
 - `POST /api/auth/login`: inicia sesión (`identifier` = correo o usuario, `password`) y devuelve `{ user, token }`.
@@ -145,6 +156,7 @@
 - `PATCH /api/sessions/:id/cancel`: cancela una sesión sin sumar estadísticas.
 
 ## Correcciones aplicadas
+- **Inicio de sesiones:** el `INSERT` de `focus_session` usaba `$5` como entero en las columnas y como intervalo en `ends_at`; PostgreSQL lo rechazaba con `42P08` (tipos inconsistentes) y el botón Iniciar devolvía 500. Ahora el cálculo usa `$5::int * interval '1 second'` (`session_repository.ts`). Prueba de integración nueva: `backend/tests/integration/sessions_flow.test.ts`, que inicia pomodoro con `taskId`, descanso corto y descanso largo contra PostgreSQL.
 - **Confirmación de contraseña:** al crear una cuenta se pide repetir la contraseña; si no coinciden, se muestra el error y no se envía al servidor (`auth_screen.jsx`).
 - **Acceso sin reloj:** mientras se muestra la tarjeta de login/registro, el temporizador y la lista de tareas no se renderizan (`App.jsx`).
 - **Menú de cuenta:** el nombre del usuario abre un menú desplegable de Bootstrap con el correo, "Cerrar sesión" y "Eliminar cuenta" (con confirmación). Ya no hay botones sueltos en la cabecera (`navbar.jsx`).
@@ -180,8 +192,9 @@
 - Archivos en `snake_case`, comentarios y textos de usuario en español, identificadores y logs en inglés.
 
 ## Verificación (última ejecución)
-- Backend (sin cambios en T5): `npm run typecheck` sin errores; `npm test` 139 de 139.
-- Frontend (T5): `npm test` 34 de 34; `npm run build` OK.
+- Backend (sin cambios en T6): `npm run typecheck` sin errores; `npm test` 139 de 139.
+- Backend (corrección del inicio de sesiones): `npm run test:integration` 2 de 2.
+- Frontend (T6): `npm test` 44 de 44; `npm run build` OK.
 - Base de datos (consulta de solo lectura): existen `project`, `focus_session` y el trigger `focus_session_increment_task`; faltan `project_set_updated_at` y `focus_session_set_updated_at`.
 - Backend (Etapa 2, ejecución anterior): `npm run test:integration` 1 de 1.
 - Rendimiento (servidor local, `/api/health` con `SELECT 1`): 73 485 peticiones, 0 fallos, **7 343 req/s** con concurrencia 100 durante 10 s (latencia media 13,5 ms, p95 20,9 ms).
@@ -214,4 +227,5 @@
 - El modo, el ciclo y la tarea activa se guardan en `localStorage` por usuario. Mientras hay una sesión activa no se puede cambiar de tarea.
 - Si una sesión terminó con la pestaña cerrada, al reabrir se avanza el modo y se muestra un aviso dentro de la app.
 - El contador diario sale de `todayPomodoros` y usa `X-Time-Zone` en cada petición.
-- T5 muestra notificaciones locales solo con la app abierta; si la sesión terminó con la pestaña cerrada no hay aviso retroactivo, solo el aviso interno al reabrir. Los sonidos quedan para T6.
+- T5 muestra notificaciones locales solo con la app abierta; si la sesión terminó con la pestaña cerrada no hay aviso retroactivo, solo el aviso interno al reabrir.
+- T6 genera los sonidos con Web Audio API (sin archivos) y guarda el silencio en `localStorage` del navegador como preferencia global, no por usuario.

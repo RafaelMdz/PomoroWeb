@@ -77,7 +77,7 @@ const sessionRepository = {
        )
        VALUES (
          $1, $2, $3, $4, 'running',
-         $5, $5, now(), now() + ($5 * interval '1 second')
+         $5, $5, now(), now() + ($5::int * interval '1 second')
        )
        RETURNING *`,
       [userId, taskId, projectId, sessionType, plannedSeconds]

@@ -14,6 +14,12 @@ import {
   requestNotificationPermission,
   showSessionNotification,
 } from './utils/notifications.js';
+import {
+  createSoundPlayer,
+  isSoundSupported,
+  readSoundMuted,
+  saveSoundMuted,
+} from './utils/sounds.js';
 import { taskApi, projectApi } from './services/api.js';
 
 const App = () => {
@@ -26,6 +32,8 @@ const App = () => {
   const [isProjectManagerOpen, setIsProjectManagerOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [notificationPermission, setNotificationPermission] = useState(getNotificationPermission);
+  const [soundPlayer] = useState(createSoundPlayer);
+  const [isSoundMuted, setIsSoundMuted] = useState(readSoundMuted);
 
   // Si la sesión expiró (401), la limpia y vuelve a la pantalla de acceso
   const handleApiError = (error) => {
@@ -52,9 +60,10 @@ const App = () => {
     userId: user?.id ?? null,
     activeTaskId,
     onPomodoroCompleted: refreshTasks,
-    // Aviso del sistema al terminar una sesión con la app abierta
+    // Aviso del sistema y sonido al terminar una sesión con la app abierta
     onSessionCompleted: (session) => {
       showSessionNotification(session.sessionType, session.id);
+      soundPlayer.play(session.sessionType);
     },
     onUnauthorized: clearSession,
   });
@@ -63,6 +72,16 @@ const App = () => {
   const enableNotifications = async () => {
     const permission = await requestNotificationPermission();
     setNotificationPermission(permission);
+  };
+
+  // Activa o silencia los sonidos de fin de sesión
+  const toggleSound = () => {
+    const nextMuted = !isSoundMuted;
+    setIsSoundMuted(nextMuted);
+    saveSoundMuted(nextMuted);
+    if (!nextMuted) {
+      soundPlayer.unlock();
+    }
   };
 
   // Cierra la sesión ante un 401 y relanza el error para que el formulario lo muestre
@@ -244,6 +263,9 @@ const App = () => {
       <Navbar
         notificationPermission={notificationPermission}
         onEnableNotifications={enableNotifications}
+        isSoundMuted={isSoundMuted}
+        isSoundSupported={isSoundSupported()}
+        onToggleSound={toggleSound}
       />
 
       {!isAuthenticated ? (
@@ -260,8 +282,14 @@ const App = () => {
             todayPomodoros={timer.todayPomodoros}
             notice={timer.notice}
             errorMessage={timer.errorMessage}
-            onToggle={timer.toggle}
-            onSkip={timer.skip}
+            onToggle={() => {
+              soundPlayer.unlock();
+              timer.toggle();
+            }}
+            onSkip={() => {
+              soundPlayer.unlock();
+              timer.skip();
+            }}
             onSelectMode={timer.selectMode}
             onDismissNotice={timer.dismissNotice}
           />

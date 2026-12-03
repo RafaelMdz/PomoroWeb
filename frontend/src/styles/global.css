@@ -75,8 +75,9 @@ body[data-mode='long_break'] {
   filter: brightness(1.1);
 }
 
-/* Botón de campana para activar las notificaciones del navegador */
-.notification-button {
+/* Botones de campana y altavoz en la cabecera */
+.notification-button,
+.sound-button {
   padding: 6px 10px;
 }
 
@@ -85,12 +86,19 @@ body[data-mode='long_break'] {
   background: rgba(255, 255, 255, 0.28);
 }
 
-.notification-button:disabled {
+/* El altavoz atenuado indica que los sonidos están silenciados */
+.sound-button--muted {
+  opacity: 0.7;
+}
+
+.notification-button:disabled,
+.sound-button:disabled {
   opacity: 0.55;
   cursor: default;
 }
 
-.notification-button:disabled:hover {
+.notification-button:disabled:hover,
+.sound-button:disabled:hover {
   filter: none;
 }
 
