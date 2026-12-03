@@ -3,9 +3,9 @@
 ## Estado actual
 - **Etapa 1 (en curso, sin aprobar):** las 6 tareas están implementadas y se corrigieron los detalles pedidos. Falta la revisión visual en el navegador y la aprobación de la etapa.
 - **Etapa 2 (en curso):** base de datos lista (el usuario ejecutó el script: tabla `app_user`, columna `task.user_id`, índices parciales). Las 8 tareas están completadas; falta la revisión visual y la aprobación de la etapa.
-- **Etapa 3 (en curso):** T1, T2, T3 y T4 completadas. T1: módulo `projects` y scripts SQL. T2: tareas asociadas a proyectos. T3: motor de sesiones backend y planificador. T4: temporizador frontend persistente, contador diario y aviso al reabrir. La base ya tiene `project`, `focus_session` y el trigger `focus_session_increment_task` (verificado); faltan los triggers `project_set_updated_at` y `focus_session_set_updated_at` (no bloquean T4). El resto de tareas de la etapa sigue pendiente.
+- **Etapa 3 (en curso):** T1, T2, T3, T4 y T5 completadas. T1: módulo `projects` y scripts SQL. T2: tareas asociadas a proyectos. T3: motor de sesiones backend y planificador. T4: temporizador frontend persistente, contador diario y aviso al reabrir. T5: notificaciones locales del navegador con la app abierta. La base ya tiene `project`, `focus_session` y el trigger `focus_session_increment_task` (verificado); faltan los triggers `project_set_updated_at` y `focus_session_set_updated_at` (no bloquean T4 ni T5). El resto de tareas de la etapa sigue pendiente.
 - **Spec 001** (Verificación de Estado del Sistema y Manejo de Errores): implementada. Archivos en `specs/001-estado-y-errores/` (`spec.md`, `plan.md`, `tasks.md`).
-- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1; crear los triggers `project_set_updated_at` y `focus_session_set_updated_at` que faltan en la base; T5: notificaciones locales.
+- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1; crear los triggers `project_set_updated_at` y `focus_session_set_updated_at` que faltan en la base; T6: sonidos al terminar las sesiones.
 
 ## Etapa 1: tareas
 1. **Infraestructura backend y conexión a BD:** hecha. Arranque sin bloquearse por la BD (`backend/src/server.ts`), verificación con `SELECT 1` y timeout de 5 s (`backend/src/config/db.ts`). Confirmado en uso con Insomnia.
@@ -105,6 +105,17 @@
    - `frontend/src/services/api.js`: `sessionApi` y encabezado `X-Time-Zone`; se retiró `taskApi.addPomodoro`.
    - Pruebas: `timer_logic.test.js`, `timer_storage.test.js` y `api_and_auth.test.js` (23 pruebas de frontend).
 
+5. **T5. Notificaciones locales del navegador (hecha):**
+   - `frontend/src/utils/notifications.js`: soporte (`isNotificationSupported`), permiso (`getNotificationPermission`, `requestNotificationPermission`), textos por tipo de sesión y `showSessionNotification`.
+   - Solo usa `new Notification(...)` con la app abierta. Sin Web Push, VAPID, service worker ni suscripciones.
+   - `tag` por sesión y registro de sesiones avisadas para no repetir la notificación.
+   - Si no hay permiso, el navegador no admite notificaciones o la creación falla, el temporizador sigue funcionando.
+   - `frontend/src/hooks/use_session_timer.js`: callback `onSessionCompleted`, que se ejecuta solo al completar una sesión con la app abierta; no se dispara al reabrir ni al saltar o cancelar.
+   - `frontend/src/components/navbar.jsx`: botón de campana con estados activar / activadas / bloqueadas / no compatible.
+   - `frontend/src/App.jsx`: estado del permiso y petición al pulsar la campana; pasa el callback al hook.
+   - `frontend/src/styles/global.css`: estilos del botón de campana.
+   - Pruebas: `frontend/tests/notifications.test.js` (11 pruebas nuevas; 34 en total).
+
 ## Endpoints de autenticación
 - `POST /api/auth/register`: crea una cuenta (`email`, `username`, `password`) y devuelve `{ user, token }`.
 - `POST /api/auth/login`: inicia sesión (`identifier` = correo o usuario, `password`) y devuelve `{ user, token }`.
@@ -169,8 +180,8 @@
 - Archivos en `snake_case`, comentarios y textos de usuario en español, identificadores y logs en inglés.
 
 ## Verificación (última ejecución)
-- Backend (T3 completada, sin cambios en T4): `npm run typecheck` sin errores; `npm test` 139 de 139.
-- Frontend (T4): `npm test` 23 de 23; `npm run build` OK.
+- Backend (sin cambios en T5): `npm run typecheck` sin errores; `npm test` 139 de 139.
+- Frontend (T5): `npm test` 34 de 34; `npm run build` OK.
 - Base de datos (consulta de solo lectura): existen `project`, `focus_session` y el trigger `focus_session_increment_task`; faltan `project_set_updated_at` y `focus_session_set_updated_at`.
 - Backend (Etapa 2, ejecución anterior): `npm run test:integration` 1 de 1.
 - Rendimiento (servidor local, `/api/health` con `SELECT 1`): 73 485 peticiones, 0 fallos, **7 343 req/s** con concurrencia 100 durante 10 s (latencia media 13,5 ms, p95 20,9 ms).
@@ -203,4 +214,4 @@
 - El modo, el ciclo y la tarea activa se guardan en `localStorage` por usuario. Mientras hay una sesión activa no se puede cambiar de tarea.
 - Si una sesión terminó con la pestaña cerrada, al reabrir se avanza el modo y se muestra un aviso dentro de la app.
 - El contador diario sale de `todayPomodoros` y usa `X-Time-Zone` en cada petición.
-- Notificaciones del sistema y sonidos quedan para T5 y T6.
+- T5 muestra notificaciones locales solo con la app abierta; si la sesión terminó con la pestaña cerrada no hay aviso retroactivo, solo el aviso interno al reabrir. Los sonidos quedan para T6.

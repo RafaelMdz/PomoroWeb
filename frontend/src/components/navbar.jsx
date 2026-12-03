@@ -2,9 +2,25 @@
 import { useState } from 'react';
 import { useAuth } from '../context/auth_context.jsx';
 
-const Navbar = () => {
+// Textos e iconos del botón de notificaciones según el permiso
+const NOTIFICATION_STATES = {
+  default: { label: 'Activar notificaciones', icon: 'bi-bell' },
+  granted: { label: 'Notificaciones activadas', icon: 'bi-bell-fill' },
+  denied: { label: 'Notificaciones bloqueadas en el navegador', icon: 'bi-bell-slash' },
+  unsupported: { label: 'Tu navegador no admite notificaciones', icon: 'bi-bell-slash' },
+};
+
+const Navbar = ({ notificationPermission = 'default', onEnableNotifications }) => {
   const { user, isAuthenticated, logout, deleteAccount } = useAuth();
   const [errorMessage, setErrorMessage] = useState('');
+
+  const notificationState =
+    NOTIFICATION_STATES[notificationPermission] ?? NOTIFICATION_STATES.default;
+  const isNotificationEnabled = notificationPermission === 'granted';
+  const isNotificationDisabled =
+    isNotificationEnabled ||
+    notificationPermission === 'denied' ||
+    notificationPermission === 'unsupported';
 
   // Cierra la sesión local y en el servidor
   const handleLogout = async () => {
@@ -38,6 +54,19 @@ const Navbar = () => {
 
       {isAuthenticated && (
         <div className="app-user">
+          <button
+            type="button"
+            className={`app-user__toggle notification-button ${
+              isNotificationEnabled ? 'notification-button--active' : ''
+            }`}
+            onClick={onEnableNotifications}
+            disabled={isNotificationDisabled}
+            title={notificationState.label}
+            aria-label={notificationState.label}
+          >
+            <i className={`bi ${notificationState.icon}`}></i>
+          </button>
+
           <div className="dropdown">
             <button
               type="button"

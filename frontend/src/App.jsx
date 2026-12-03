@@ -9,6 +9,11 @@ import AuthScreen from './components/auth_screen.jsx';
 import { useAuth } from './context/auth_context.jsx';
 import { useSessionTimer } from './hooks/use_session_timer.js';
 import { readActiveTaskId, saveActiveTaskId } from './utils/timer_storage.js';
+import {
+  getNotificationPermission,
+  requestNotificationPermission,
+  showSessionNotification,
+} from './utils/notifications.js';
 import { taskApi, projectApi } from './services/api.js';
 
 const App = () => {
@@ -20,6 +25,7 @@ const App = () => {
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [isProjectManagerOpen, setIsProjectManagerOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [notificationPermission, setNotificationPermission] = useState(getNotificationPermission);
 
   // Si la sesión expiró (401), la limpia y vuelve a la pantalla de acceso
   const handleApiError = (error) => {
@@ -46,8 +52,18 @@ const App = () => {
     userId: user?.id ?? null,
     activeTaskId,
     onPomodoroCompleted: refreshTasks,
+    // Aviso del sistema al terminar una sesión con la app abierta
+    onSessionCompleted: (session) => {
+      showSessionNotification(session.sessionType, session.id);
+    },
     onUnauthorized: clearSession,
   });
+
+  // Pide permiso al navegador para mostrar notificaciones
+  const enableNotifications = async () => {
+    const permission = await requestNotificationPermission();
+    setNotificationPermission(permission);
+  };
 
   // Cierra la sesión ante un 401 y relanza el error para que el formulario lo muestre
   const throwActionError = (error) => {
@@ -225,7 +241,10 @@ const App = () => {
 
   return (
     <div className={isAuthenticated ? 'app-shell' : 'app-shell app-shell--auth'}>
-      <Navbar />
+      <Navbar
+        notificationPermission={notificationPermission}
+        onEnableNotifications={enableNotifications}
+      />
 
       {!isAuthenticated ? (
         <main className="auth-main">

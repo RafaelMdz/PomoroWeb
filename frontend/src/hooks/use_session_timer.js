@@ -47,6 +47,7 @@ export const useSessionTimer = ({
   userId,
   activeTaskId,
   onPomodoroCompleted = () => {},
+  onSessionCompleted = () => {},
   onUnauthorized = () => {},
 }) => {
   const [mode, setMode] = useState(DEFAULT_MODE);
@@ -66,10 +67,12 @@ export const useSessionTimer = ({
   const lastAppliedCompletionIdRef = useRef(null);
   const noticeTimerRef = useRef(null);
   const onPomodoroCompletedRef = useRef(onPomodoroCompleted);
+  const onSessionCompletedRef = useRef(onSessionCompleted);
   const onUnauthorizedRef = useRef(onUnauthorized);
   const completeSessionRef = useRef(async () => {});
 
   onPomodoroCompletedRef.current = onPomodoroCompleted;
+  onSessionCompletedRef.current = onSessionCompleted;
   onUnauthorizedRef.current = onUnauthorized;
 
   // Guarda el modo y el ciclo del usuario para la próxima vez
@@ -252,6 +255,9 @@ export const useSessionTimer = ({
         const next = getModeAfterSession(completed.sessionType, finishedInCycleRef.current);
         applyMode(next.mode, next.cycle, completed.id);
         await syncState();
+
+        // Avisa solo cuando la sesión termina con la app abierta
+        onSessionCompletedRef.current(completed);
 
         if (completed.sessionType === 'pomodoro') {
           onPomodoroCompletedRef.current();
