@@ -518,6 +518,52 @@ body[data-mode='long_break'] {
   gap: 4px;
 }
 
+/* Contador diario bajo el temporizador */
+.daily-counter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 16px 0 0;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.95rem;
+}
+
+.daily-counter strong {
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Aviso dentro de la app cuando una sesión terminó fuera de la pestaña */
+.timer-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 420px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.9rem;
+}
+
+.timer-notice span {
+  flex: 1;
+}
+
+.timer-error {
+  margin: 12px 0 0;
+  text-align: center;
+}
+
+/* No se puede cambiar de tarea mientras hay una sesión activa */
+.task-name:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 /* Foco visible para el teclado */
 .mode-tab:focus-visible,
 .timer-primary:focus-visible,

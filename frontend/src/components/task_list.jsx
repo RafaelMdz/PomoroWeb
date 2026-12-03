@@ -1,5 +1,13 @@
 // Lista de tareas: marcar como terminada, seleccionar como activa, ver progreso, editar y borrar
-const TaskList = ({ tasks, activeTaskId, onSelect, onToggleCompleted, onEdit, onRemove }) => {
+const TaskList = ({
+  tasks,
+  activeTaskId,
+  onSelect,
+  onToggleCompleted,
+  onEdit,
+  onRemove,
+  isSelectionDisabled = false,
+}) => {
   if (tasks.length === 0) {
     return <p className="task-empty">Aún no tienes tareas. Agrega una para empezar.</p>;
   }
@@ -21,6 +29,8 @@ const TaskList = ({ tasks, activeTaskId, onSelect, onToggleCompleted, onEdit, on
             type="button"
             className="task-name"
             aria-pressed={task.id === activeTaskId}
+            disabled={isSelectionDisabled}
+            title={isSelectionDisabled ? 'Termina o salta la sesión para cambiar de tarea' : undefined}
             onClick={() => onSelect(task.id)}
           >
             <span className="task-title-group">

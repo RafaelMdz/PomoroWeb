@@ -3,9 +3,9 @@
 ## Estado actual
 - **Etapa 1 (en curso, sin aprobar):** las 6 tareas están implementadas y se corrigieron los detalles pedidos. Falta la revisión visual en el navegador y la aprobación de la etapa.
 - **Etapa 2 (en curso):** base de datos lista (el usuario ejecutó el script: tabla `app_user`, columna `task.user_id`, índices parciales). Las 8 tareas están completadas; falta la revisión visual y la aprobación de la etapa.
-- **Etapa 3 (en curso):** T1, T2 y T3 completadas. T1: módulo `projects` y scripts SQL. T2: tareas asociadas a proyectos en backend y frontend. T3: motor de sesiones backend y planificador. Falta que el usuario ejecute `backend/database/stage3_migration.sql`; el resto de tareas de la etapa sigue pendiente.
+- **Etapa 3 (en curso):** T1, T2, T3 y T4 completadas. T1: módulo `projects` y scripts SQL. T2: tareas asociadas a proyectos. T3: motor de sesiones backend y planificador. T4: temporizador frontend persistente, contador diario y aviso al reabrir. La base ya tiene `project`, `focus_session` y el trigger `focus_session_increment_task` (verificado); faltan los triggers `project_set_updated_at` y `focus_session_set_updated_at` (no bloquean T4). El resto de tareas de la etapa sigue pendiente.
 - **Spec 001** (Verificación de Estado del Sistema y Manejo de Errores): implementada. Archivos en `specs/001-estado-y-errores/` (`spec.md`, `plan.md`, `tasks.md`).
-- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1; ejecutar los scripts de la Etapa 3; T4: conectar el temporizador del frontend a `/api/sessions`.
+- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1; crear los triggers `project_set_updated_at` y `focus_session_set_updated_at` que faltan en la base; T5: notificaciones locales.
 
 ## Etapa 1: tareas
 1. **Infraestructura backend y conexión a BD:** hecha. Arranque sin bloquearse por la BD (`backend/src/server.ts`), verificación con `SELECT 1` y timeout de 5 s (`backend/src/config/db.ts`). Confirmado en uso con Insomnia.
@@ -93,6 +93,18 @@
    - Pruebas: `sessions_service.test.ts`, `sessions_routes.test.ts`, `session_scheduler.test.ts` y `time_zone.test.ts`.
    - Pendiente consciente: el temporizador actual del frontend todavía llama a `/api/tasks/:id/pomodoro`; T4 lo conectará a `/api/sessions`.
 
+4. **T4. Temporizador frontend persistente y contador diario (hecha):**
+   - `frontend/src/hooks/use_session_timer.js`: hook que sincroniza el temporizador con `/api/sessions/state` y las acciones de sesión.
+   - Calcula el tiempo restante con `endsAt` y `serverTime`; no usa un contador local ciego.
+   - Restaura la sesión activa al cargar, resincroniza al volver a la pestaña y completa la sesión al llegar a cero.
+   - Persiste modo, ciclo y tarea activa en `localStorage` por usuario (`timer_storage.js`).
+   - Si una sesión terminó con la pestaña cerrada, avanza el modo y muestra un aviso dentro de la app al reabrir.
+   - `frontend/src/components/timer.jsx`: componente controlado por el hook; muestra “Pomodoros hoy”, aviso y error.
+   - `frontend/src/App.jsx`: usa el hook, refresca las tareas al completar un pomodoro y bloquea el cambio de tarea mientras hay una sesión activa.
+   - `frontend/src/components/task_list.jsx`: deshabilita la selección de tarea durante una sesión.
+   - `frontend/src/services/api.js`: `sessionApi` y encabezado `X-Time-Zone`; se retiró `taskApi.addPomodoro`.
+   - Pruebas: `timer_logic.test.js`, `timer_storage.test.js` y `api_and_auth.test.js` (23 pruebas de frontend).
+
 ## Endpoints de autenticación
 - `POST /api/auth/register`: crea una cuenta (`email`, `username`, `password`) y devuelve `{ user, token }`.
 - `POST /api/auth/login`: inicia sesión (`identifier` = correo o usuario, `password`) y devuelve `{ user, token }`.
@@ -141,6 +153,7 @@
 - Tabla `app_user`. Columnas clave: `password_hash` (bcrypt), `state_user` (borrado lógico de la cuenta) e índices únicos parciales por correo y usuario activos.
 - Tabla `project`. Proyectos por usuario con borrado lógico (`state_project`) y nombre único por usuario entre los activos.
 - Tabla `focus_session`. Sesiones de pomodoro/descanso con `session_type`, `status`, `planned_seconds`, `remaining_seconds`, `task_id`, `project_id`, `started_at`, `ends_at` y `ended_at`; un solo registro activo por usuario. El planificador completa las vencidas cada 10 s.
+- Verificación de solo lectura: `focus_session_increment_task` existe; faltan `project_set_updated_at` y `focus_session_set_updated_at`, por lo que `updated_at` no se actualiza solo en esas dos tablas. No afecta al temporizador.
 - `updated_at` se actualiza con los triggers `task_set_updated_at`, `app_user_set_updated_at`, `project_set_updated_at` y `focus_session_set_updated_at`.
 - `focus_session_increment_task` suma un pomodoro a `task.completed_pomodoros` exactamente una vez al completar una sesión.
 - Sin columna de anotación; la app no la usa.
@@ -156,8 +169,9 @@
 - Archivos en `snake_case`, comentarios y textos de usuario en español, identificadores y logs en inglés.
 
 ## Verificación (última ejecución)
-- Backend (T3 de Etapa 3): `npm run typecheck` sin errores; `npm test` 139 de 139; `npm run build` OK.
-- Frontend (T2 de Etapa 3, sin cambios en T3): `npm test` 15 de 15; `npm run build` OK.
+- Backend (T3 completada, sin cambios en T4): `npm run typecheck` sin errores; `npm test` 139 de 139.
+- Frontend (T4): `npm test` 23 de 23; `npm run build` OK.
+- Base de datos (consulta de solo lectura): existen `project`, `focus_session` y el trigger `focus_session_increment_task`; faltan `project_set_updated_at` y `focus_session_set_updated_at`.
 - Backend (Etapa 2, ejecución anterior): `npm run test:integration` 1 de 1.
 - Rendimiento (servidor local, `/api/health` con `SELECT 1`): 73 485 peticiones, 0 fallos, **7 343 req/s** con concurrencia 100 durante 10 s (latencia media 13,5 ms, p95 20,9 ms).
 ## Decisiones y supuestos
@@ -185,4 +199,8 @@
 - Duraciones fijas: 30/5/15 minutos. Una sola sesión activa por usuario; completar solo se permite cuando la sesión venció (1 s de margen); saltar y cancelar no suman.
 - El conteo diario usa `X-Time-Zone`; si falta o es inválida, se usa UTC.
 - El planificador arranca con el servidor y completa las sesiones vencidas cada 10 s, aunque la pestaña esté cerrada.
-- El temporizador actual del frontend todavía llama a `/api/tasks/:id/pomodoro`; T4 lo conectará a `/api/sessions`.
+- El frontend calcula el restante con `endsAt` y `serverTime`; restaura la sesión activa al reabrir y resincroniza al volver a la pestaña.
+- El modo, el ciclo y la tarea activa se guardan en `localStorage` por usuario. Mientras hay una sesión activa no se puede cambiar de tarea.
+- Si una sesión terminó con la pestaña cerrada, al reabrir se avanza el modo y se muestra un aviso dentro de la app.
+- El contador diario sale de `todayPomodoros` y usa `X-Time-Zone` en cada petición.
+- Notificaciones del sistema y sonidos quedan para T5 y T6.

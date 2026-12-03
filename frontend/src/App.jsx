@@ -7,10 +7,12 @@ import TaskList from './components/task_list.jsx';
 import ProjectManager from './components/project_manager.jsx';
 import AuthScreen from './components/auth_screen.jsx';
 import { useAuth } from './context/auth_context.jsx';
+import { useSessionTimer } from './hooks/use_session_timer.js';
+import { readActiveTaskId, saveActiveTaskId } from './utils/timer_storage.js';
 import { taskApi, projectApi } from './services/api.js';
 
 const App = () => {
-  const { isAuthenticated, clearSession } = useAuth();
+  const { user, isAuthenticated, clearSession } = useAuth();
   const [tasks, setTasks] = useState([]);
   const [projects, setProjects] = useState([]);
   const [activeTaskId, setActiveTaskId] = useState(null);
@@ -27,6 +29,25 @@ const App = () => {
     }
     setErrorMessage(error.message);
   };
+
+  // Vuelve a cargar las tareas para refrescar los pomodoros completados
+  const refreshTasks = async () => {
+    try {
+      const list = await taskApi.list();
+      setTasks(list);
+    } catch (error) {
+      handleApiError(error);
+    }
+  };
+
+  // Temporizador sincronizado con las sesiones del backend
+  const timer = useSessionTimer({
+    isAuthenticated,
+    userId: user?.id ?? null,
+    activeTaskId,
+    onPomodoroCompleted: refreshTasks,
+    onUnauthorized: clearSession,
+  });
 
   // Cierra la sesión ante un 401 y relanza el error para que el formulario lo muestre
   const throwActionError = (error) => {
@@ -55,6 +76,13 @@ const App = () => {
         if (isActive) {
           setTasks(taskList);
           setProjects(projectList);
+
+          const storedActiveTaskId = readActiveTaskId(user?.id);
+          if (storedActiveTaskId && taskList.some((task) => task.id === storedActiveTaskId)) {
+            setActiveTaskId(storedActiveTaskId);
+          } else if (storedActiveTaskId) {
+            saveActiveTaskId(user?.id, null);
+          }
         }
       })
       .catch((error) => {
@@ -66,7 +94,21 @@ const App = () => {
     return () => {
       isActive = false;
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.id]);
+
+  // Si hay una sesión activa, su tarea manda sobre la selección guardada
+  useEffect(() => {
+    if (timer.sessionTaskId && timer.sessionTaskId !== activeTaskId) {
+      setActiveTaskId(timer.sessionTaskId);
+      saveActiveTaskId(user?.id, timer.sessionTaskId);
+    }
+  }, [timer.sessionTaskId, activeTaskId, user?.id]);
+
+  // Selecciona la tarea activa y la guarda para la próxima vez
+  const selectTask = (taskId) => {
+    setActiveTaskId(taskId);
+    saveActiveTaskId(user?.id, taskId);
+  };
 
   // Guarda la tarea nueva y cierra el formulario
   const createTask = async (input) => {
@@ -117,23 +159,11 @@ const App = () => {
       setTasks((current) => current.filter((item) => item.id !== task.id));
       if (activeTaskId === task.id) {
         setActiveTaskId(null);
+        saveActiveTaskId(user?.id, null);
       }
       if (editingTaskId === task.id) {
         setEditingTaskId(null);
       }
-    } catch (error) {
-      handleApiError(error);
-    }
-  };
-
-  // Suma un pomodoro terminado a la tarea activa, si hay una seleccionada
-  const completePomodoro = async () => {
-    if (activeTaskId === null) {
-      return;
-    }
-    try {
-      const updatedTask = await taskApi.addPomodoro(activeTaskId);
-      setTasks((current) => current.map((item) => (item.id === updatedTask.id ? updatedTask : item)));
     } catch (error) {
       handleApiError(error);
     }
@@ -203,7 +233,19 @@ const App = () => {
         </main>
       ) : (
         <>
-          <Timer onPomodoroFinished={completePomodoro} />
+          <Timer
+            mode={timer.mode}
+            remainingSeconds={timer.remainingSeconds}
+            isRunning={timer.isRunning}
+            isPaused={timer.isPaused}
+            todayPomodoros={timer.todayPomodoros}
+            notice={timer.notice}
+            errorMessage={timer.errorMessage}
+            onToggle={timer.toggle}
+            onSkip={timer.skip}
+            onSelectMode={timer.selectMode}
+            onDismissNotice={timer.dismissNotice}
+          />
 
           {activeTask && (
             <p className="active-task">
@@ -215,7 +257,7 @@ const App = () => {
           )}
 
           <section className="glass-card tasks-panel">
-            <div className="d-flex justify-content-between align-items-center mb-3">
+            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
               <h2 className="tasks-title">Tareas</h2>
               {!isTaskFormOpen && (
                 <div className="d-flex gap-2">
@@ -250,10 +292,11 @@ const App = () => {
             <TaskList
               tasks={tasks}
               activeTaskId={activeTaskId}
-              onSelect={setActiveTaskId}
+              onSelect={selectTask}
               onToggleCompleted={toggleCompleted}
               onEdit={startEditing}
               onRemove={removeTask}
+              isSelectionDisabled={timer.isSessionActive}
             />
           </section>
 

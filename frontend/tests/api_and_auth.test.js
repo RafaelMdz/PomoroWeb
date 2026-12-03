@@ -9,6 +9,7 @@ import {
   saveStoredSession,
   taskApi,
   projectApi,
+  sessionApi,
 } from '../src/services/api.js';
 
 // Simula localStorage en Node para probar sin navegador
@@ -82,6 +83,24 @@ describe('apiRequest', () => {
         error.message === 'El correo o el nombre de usuario ya está registrado' &&
         error.statusCode === 409
     );
+  });
+
+  test('envía la zona horaria del navegador en X-Time-Zone', async () => {
+    let calledOptions = null;
+
+    globalThis.fetch = async (_url, options) => {
+      calledOptions = options;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'ok', data: [] }),
+      };
+    };
+
+    await apiRequest('/sessions/state');
+
+    assert.equal(typeof calledOptions.headers['X-Time-Zone'], 'string');
+    assert.ok(calledOptions.headers['X-Time-Zone'].length > 0);
   });
 });
 
@@ -295,5 +314,53 @@ describe('projectApi', () => {
 
     assert.ok(calls[3].url.endsWith('/projects/4'));
     assert.equal(calls[3].method, 'DELETE');
+  });
+});
+
+describe('sessionApi', () => {
+  test('usa las rutas y métodos correctos para estado, inicio y acciones', async () => {
+    globalThis.localStorage.setItem('token', 'jwt-activo');
+    const calls = [];
+
+    globalThis.fetch = async (url, options = {}) => {
+      calls.push({
+        url,
+        method: options.method ?? 'GET',
+        body: options.body,
+        headers: options.headers,
+      });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'ok', data: [] }),
+      };
+    };
+
+    await sessionApi.getState();
+    await sessionApi.start({ sessionType: 'pomodoro', taskId: 3 });
+    await sessionApi.pause(7);
+    await sessionApi.resume(7);
+    await sessionApi.complete(7);
+    await sessionApi.skip(7);
+    await sessionApi.cancel(7);
+
+    assert.equal(calls.length, 7);
+    assert.ok(calls[0].url.endsWith('/sessions/state'));
+    assert.equal(calls[0].method, 'GET');
+    assert.equal(calls[0].headers['X-Time-Zone'] != null, true);
+
+    assert.ok(calls[1].url.endsWith('/sessions'));
+    assert.equal(calls[1].method, 'POST');
+    assert.deepEqual(JSON.parse(calls[1].body), {
+      sessionType: 'pomodoro',
+      taskId: 3,
+    });
+
+    const actions = ['pause', 'resume', 'complete', 'skip', 'cancel'];
+    actions.forEach((action, index) => {
+      const call = calls[index + 2];
+      assert.ok(call.url.endsWith(`/sessions/7/${action}`));
+      assert.equal(call.method, 'PATCH');
+    });
   });
 });

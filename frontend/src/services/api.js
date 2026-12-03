@@ -43,8 +43,12 @@ export async function apiRequest(endpoint, options = {}) {
   // Token guardado tras iniciar sesión (si lo hay)
   const token = localStorage.getItem(TOKEN_STORAGE_KEY);
 
+  // Zona horaria del navegador para que el backend agrupe el día correctamente
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
   const headers = {
     'Content-Type': 'application/json',
+    ...(timeZone ? { 'X-Time-Zone': timeZone } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
   };
@@ -120,9 +124,6 @@ export const taskApi = {  // Trae la lista de tareas activas del usuario
       })
     ).data,
 
-  // Suma un pomodoro completado a la tarea
-  addPomodoro: async (id) => (await apiRequest(`/tasks/${id}/pomodoro`, { method: 'PATCH' })).data,
-
   // Borra la tarea de forma lógica
   remove: async (id) => apiRequest(`/tasks/${id}/softDelete`, { method: 'PATCH' }),
 };
@@ -142,4 +143,29 @@ export const projectApi = {
 
   // Archiva un proyecto y desasigna sus tareas activas
   remove: async (id) => apiRequest(`/projects/${id}`, { method: 'DELETE' }),
+};
+
+// Funciones para la sección de sesiones (/api/sessions)
+export const sessionApi = {
+  // Trae la sesión activa, la última sesión y el conteo diario
+  getState: async () => (await apiRequest('/sessions/state')).data,
+
+  // Inicia una sesión de pomodoro o descanso
+  start: async (session) =>
+    (await apiRequest('/sessions', { method: 'POST', body: JSON.stringify(session) })).data,
+
+  // Pausa una sesión en curso
+  pause: async (id) => (await apiRequest(`/sessions/${id}/pause`, { method: 'PATCH' })).data,
+
+  // Reanuda una sesión pausada
+  resume: async (id) => (await apiRequest(`/sessions/${id}/resume`, { method: 'PATCH' })).data,
+
+  // Completa una sesión vencida
+  complete: async (id) => (await apiRequest(`/sessions/${id}/complete`, { method: 'PATCH' })).data,
+
+  // Salta una sesión sin sumar estadísticas
+  skip: async (id) => (await apiRequest(`/sessions/${id}/skip`, { method: 'PATCH' })).data,
+
+  // Cancela una sesión sin sumar estadísticas
+  cancel: async (id) => (await apiRequest(`/sessions/${id}/cancel`, { method: 'PATCH' })).data,
 };
