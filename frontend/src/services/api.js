@@ -95,8 +95,7 @@ export const authApi = {
 };
 
 // Funciones para la sección de tareas (/api/tasks)
-export const taskApi = {
-  // Trae la lista de tareas activas del usuario
+export const taskApi = {  // Trae la lista de tareas activas del usuario
   list: async () => (await apiRequest('/tasks')).data,
 
   // Crea una tarea con nombre y pomodoros estimados
@@ -126,4 +125,21 @@ export const taskApi = {
 
   // Borra la tarea de forma lógica
   remove: async (id) => apiRequest(`/tasks/${id}/softDelete`, { method: 'PATCH' }),
+};
+
+// Funciones para la sección de proyectos (/api/projects)
+export const projectApi = {
+  // Trae la lista de proyectos activos del usuario
+  list: async () => (await apiRequest('/projects')).data,
+
+  // Crea un proyecto con su nombre
+  create: async (project) =>
+    (await apiRequest('/projects', { method: 'POST', body: JSON.stringify(project) })).data,
+
+  // Renombra un proyecto existente
+  update: async (id, project) =>
+    (await apiRequest(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify(project) })).data,
+
+  // Archiva un proyecto y desasigna sus tareas activas
+  remove: async (id) => apiRequest(`/projects/${id}`, { method: 'DELETE' }),
 };

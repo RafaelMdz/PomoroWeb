@@ -391,11 +391,139 @@ body[data-mode='long_break'] {
   justify-content: center;
   align-items: center;
 }
+
+/* Proyecto de la tarea activa, debajo del título */
+.active-task__project {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+/* Selector y creación rápida de proyectos dentro del formulario */
+.project-control {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.project-label {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.project-select-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.project-select {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.project-select option {
+  background: #ffffff;
+  color: #1d1b2e;
+}
+
+.project-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.project-inline-form .task-input {
+  flex: 1;
+  min-width: 10rem;
+}
+
+/* Nombre de la tarea y etiqueta del proyecto */
+.task-title-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.task-project-badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+/* Ventana de proyectos */
+.modal-backdrop-custom {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(20, 10, 14, 0.55);
+  backdrop-filter: blur(6px);
+}
+
+.project-manager {
+  max-width: 520px;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.project-manager__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.project-create {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.project-create .task-input {
+  flex: 1;
+  min-width: 10rem;
+}
+
+.project-list {
+  margin: 0;
+}
+
+.project-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.project-item__name {
+  overflow-wrap: anywhere;
+}
+
+.project-item__actions {
+  display: flex;
+  gap: 4px;
+}
+
 /* Foco visible para el teclado */
 .mode-tab:focus-visible,
 .timer-primary:focus-visible,
 .timer-secondary:focus-visible,
 .glass-button:focus-visible,
+.project-select:focus-visible,
 .task-icon-button:focus-visible,
 .task-name:focus-visible,
 .task-input:focus-visible {

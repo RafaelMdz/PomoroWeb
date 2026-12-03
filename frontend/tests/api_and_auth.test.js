@@ -8,6 +8,7 @@ import {
   readStoredSession,
   saveStoredSession,
   taskApi,
+  projectApi,
 } from '../src/services/api.js';
 
 // Simula localStorage en Node para probar sin navegador
@@ -166,7 +167,7 @@ describe('authApi y taskApi.update', () => {
     assert.equal(calls[1].auth, 'Bearer jwt-activo');
   });
 
-  test('taskApi.update envía PATCH /tasks/:id con title y estimatedPomodoros y devuelve la tarea', async () => {
+  test('taskApi.update envía PATCH /tasks/:id con title, estimatedPomodoros y projectId', async () => {
     globalThis.localStorage.setItem('token', 'jwt-activo');
     let calledUrl = '';
     let calledOptions = null;
@@ -179,21 +180,58 @@ describe('authApi y taskApi.update', () => {
         status: 200,
         json: async () => ({
           status: 'ok',
-          data: { id: 15, title: 'Editada', estimatedPomodoros: 4 },
+          data: {
+            id: 15,
+            title: 'Editada',
+            estimatedPomodoros: 4,
+            project: { id: 3, name: 'Trabajo' },
+          },
         }),
       };
     };
 
-    const updated = await taskApi.update(15, { title: 'Editada', estimatedPomodoros: 4 });
+    const updated = await taskApi.update(15, {
+      title: 'Editada',
+      estimatedPomodoros: 4,
+      projectId: 3,
+    });
 
     assert.ok(calledUrl.endsWith('/tasks/15'));
     assert.equal(calledOptions.method, 'PATCH');
     assert.deepEqual(JSON.parse(calledOptions.body), {
       title: 'Editada',
       estimatedPomodoros: 4,
+      projectId: 3,
     });
     assert.equal(updated.title, 'Editada');
     assert.equal(updated.estimatedPomodoros, 4);
+    assert.equal(updated.project.id, 3);
+  });
+
+  test('taskApi.create envía POST /tasks con el projectId', async () => {
+    globalThis.localStorage.setItem('token', 'jwt-activo');
+    let calledUrl = '';
+    let calledOptions = null;
+
+    globalThis.fetch = async (url, options) => {
+      calledUrl = url;
+      calledOptions = options;
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({
+          status: 'ok',
+          data: { id: 1, title: 'Leer', project: { id: 3, name: 'Trabajo' } },
+        }),
+      };
+    };
+
+    const created = await taskApi.create({ title: 'Leer', projectId: 3 });
+
+    assert.ok(calledUrl.endsWith('/tasks'));
+    assert.equal(calledOptions.method, 'POST');
+    assert.deepEqual(JSON.parse(calledOptions.body), { title: 'Leer', projectId: 3 });
+    assert.equal(created.project.id, 3);
   });
 
   test('taskApi.list y taskApi.remove usan la ruta y el método correctos', async () => {
@@ -215,5 +253,47 @@ describe('authApi y taskApi.update', () => {
     assert.equal(calls[0].method, 'GET');
     assert.ok(calls[1].url.endsWith('/tasks/9/softDelete'));
     assert.equal(calls[1].method, 'PATCH');
+  });
+});
+
+describe('projectApi', () => {
+  test('usa las rutas y métodos correctos para listar, crear, renombrar y archivar', async () => {
+    globalThis.localStorage.setItem('token', 'jwt-activo');
+    const calls = [];
+
+    globalThis.fetch = async (url, options = {}) => {
+      calls.push({
+        url,
+        method: options.method ?? 'GET',
+        body: options.body,
+        auth: options.headers?.Authorization,
+      });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'ok', data: [] }),
+      };
+    };
+
+    await projectApi.list();
+    await projectApi.create({ name: 'Trabajo' });
+    await projectApi.update(4, { name: 'Cliente' });
+    await projectApi.remove(4);
+
+    assert.equal(calls.length, 4);
+    assert.ok(calls[0].url.endsWith('/projects'));
+    assert.equal(calls[0].method, 'GET');
+    assert.equal(calls[0].auth, 'Bearer jwt-activo');
+
+    assert.ok(calls[1].url.endsWith('/projects'));
+    assert.equal(calls[1].method, 'POST');
+    assert.deepEqual(JSON.parse(calls[1].body), { name: 'Trabajo' });
+
+    assert.ok(calls[2].url.endsWith('/projects/4'));
+    assert.equal(calls[2].method, 'PATCH');
+    assert.deepEqual(JSON.parse(calls[2].body), { name: 'Cliente' });
+
+    assert.ok(calls[3].url.endsWith('/projects/4'));
+    assert.equal(calls[3].method, 'DELETE');
   });
 });

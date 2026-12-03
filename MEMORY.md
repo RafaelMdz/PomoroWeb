@@ -3,8 +3,9 @@
 ## Estado actual
 - **Etapa 1 (en curso, sin aprobar):** las 6 tareas están implementadas y se corrigieron los detalles pedidos. Falta la revisión visual en el navegador y la aprobación de la etapa.
 - **Etapa 2 (en curso):** base de datos lista (el usuario ejecutó el script: tabla `app_user`, columna `task.user_id`, índices parciales). Las 8 tareas están completadas; falta la revisión visual y la aprobación de la etapa.
+- **Etapa 3 (en curso):** T1 y T2 completadas. T1: módulo `projects` y scripts SQL. T2: tareas asociadas a proyectos en backend y frontend. Falta que el usuario ejecute `backend/database/stage3_migration.sql`; el resto de tareas de la etapa sigue pendiente.
 - **Spec 001** (Verificación de Estado del Sistema y Manejo de Errores): implementada. Archivos en `specs/001-estado-y-errores/` (`spec.md`, `plan.md`, `tasks.md`).
-- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1.
+- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1; ejecutar los scripts de la Etapa 3.
 
 ## Etapa 1: tareas
 1. **Infraestructura backend y conexión a BD:** hecha. Arranque sin bloquearse por la BD (`backend/src/server.ts`), verificación con `SELECT 1` y timeout de 5 s (`backend/src/config/db.ts`). Confirmado en uso con Insomnia.
@@ -61,6 +62,24 @@
    - `backend/package.json`: scripts `test:integration` y `loadtest`.
    - `frontend/tests/api_and_auth.test.js`: 3 pruebas nuevas (`readStoredSession` con usuario inválido, `apiRequest` con mensaje y `statusCode` del servidor, y rutas de `taskApi.list`/`taskApi.remove`).
 
+## Etapa 3: tareas
+1. **T1. Corrección de base de datos y módulo `projects` backend (hecha):**
+   - `backend/database/stage3_migration.sql`: script idempotente y aditivo, sin Web Push. Crea `project`, `focus_session`, `task.project_id`, índices parciales y los triggers `project_set_updated_at`, `focus_session_set_updated_at` y `focus_session_increment_task`; también asegura los triggers de la Etapa 2.
+   - `backend/database/stage3_cleanup_notifications.sql`: limpieza opcional de `notified_at`, su índice y `push_subscription`.
+   - `backend/database/db_creation.sql`: actualizado como esquema completo hasta la Etapa 3, sin restos de Web Push.
+   - `backend/src/modules/projects/`: `project_types.ts`, `project_repository.ts`, `project_service.ts`, `project_controller.ts`, `project_router.ts` e `index.ts`. CRUD con borrado lógico; al archivar un proyecto se desasignan sus tareas activas en la misma consulta.
+   - `backend/src/app.ts`: monta `/api/projects`.
+   - `backend/tests/projects_service.test.ts` y `backend/tests/projects_routes.test.ts`: validaciones, duplicados, aislamiento por usuario, protección JWT y respuestas REST.
+   - Pendiente: el usuario debe ejecutar `stage3_migration.sql` en la base (y opcionalmente `stage3_cleanup_notifications.sql`).
+
+2. **T2. Asociar tareas a proyectos (hecha):**
+   - Backend: `Task.project`, `CreateTaskInput.projectId` y `UpdateTaskInput.projectId`; el repositorio une `task` con `project` y devuelve `project: { id, name } | null`.
+   - `projectService.getById` valida que el proyecto exista, esté activo y sea del usuario; `taskService` lo consume por la interfaz pública de `projects`.
+   - `PATCH /api/tasks/:id` sin `projectId` conserva el proyecto actual; `projectId: null` lo desasigna.
+   - Frontend: `projectApi`, selector de proyecto y creación rápida en `task_form.jsx`, etiqueta de proyecto en `task_list.jsx`, `ProjectManager` para renombrar/archivar y estado de proyectos en `App.jsx`.
+   - `global.css`: estilos del selector, la etiqueta, la ventana de proyectos y el foco visible.
+   - Pruebas: `projects_service.test.ts` (`getById`), `tasks_service.test.ts` (asociación y validaciones), `tasks_routes.test.ts` (`projectId` y `404`) y `frontend/tests/api_and_auth.test.js` (`projectApi` y `projectId`).
+
 ## Endpoints de autenticación
 - `POST /api/auth/register`: crea una cuenta (`email`, `username`, `password`) y devuelve `{ user, token }`.
 - `POST /api/auth/login`: inicia sesión (`identifier` = correo o usuario, `password`) y devuelve `{ user, token }`.
@@ -68,12 +87,18 @@
 - `DELETE /api/auth/account`: protegida con JWT; borra de forma lógica la cuenta y sus tareas.
 
 ## Endpoints de tareas (protegidos con JWT)
-- `GET /api/tasks`: lista las tareas activas del usuario autenticado.
-- `POST /api/tasks`: crea una tarea del usuario (`title`, `estimatedPomodoros` opcional, por defecto 1).
-- `PATCH /api/tasks/:id`: edita el nombre (`title`) y los pomodoros estimados (`estimatedPomodoros`) de una tarea del usuario.
+- `GET /api/tasks`: lista las tareas activas del usuario autenticado. Cada tarea incluye `project: { id, name } | null`.
+- `POST /api/tasks`: crea una tarea del usuario (`title`, `estimatedPomodoros` opcional por defecto 1, `projectId` opcional).
+- `PATCH /api/tasks/:id`: edita el nombre (`title`), los pomodoros estimados (`estimatedPomodoros`) y el proyecto (`projectId` opcional) de una tarea del usuario. Si `projectId` no se envía, el proyecto actual se conserva; si se envía `null`, se desasigna.
 - `PATCH /api/tasks/:id/complete`: marca o desmarca como terminada (body `isCompleted`).
 - `PATCH /api/tasks/:id/pomodoro`: suma un pomodoro completado.
 - `PATCH /api/tasks/:id/softDelete`: borrado lógico.
+
+## Endpoints de proyectos (protegidos con JWT)
+- `GET /api/projects`: lista los proyectos activos del usuario.
+- `POST /api/projects`: crea un proyecto (`name`).
+- `PATCH /api/projects/:id`: renombra un proyecto (`name`).
+- `DELETE /api/projects/:id`: archiva el proyecto y desasigna sus tareas activas.
 
 ## Correcciones aplicadas
 - **Confirmación de contraseña:** al crear una cuenta se pide repetir la contraseña; si no coinciden, se muestra el error y no se envía al servidor (`auth_screen.jsx`).
@@ -90,9 +115,13 @@
 ## Base de datos
 - Base: `Pomodoro` en PostgreSQL local, usuario `postgres`. Credenciales en `backend/.env` (no versionado).
 - Script: `backend/database/db_creation.sql`.
-- Tabla `task`. Columnas clave: `is_completed` (terminada), `state_task` (borrado lógico: `true` activa, `false` borrada) y `user_id` (dueño, `NULL` en las tareas de la Etapa 1).
+- Script de Etapa 3: `backend/database/stage3_migration.sql` (idempotente, sin Web Push). Limpieza opcional: `backend/database/stage3_cleanup_notifications.sql`.
+- Tabla `task`. Columnas clave: `is_completed` (terminada), `state_task` (borrado lógico: `true` activa, `false` borrada), `user_id` (dueño) y `project_id` (proyecto opcional).
 - Tabla `app_user`. Columnas clave: `password_hash` (bcrypt), `state_user` (borrado lógico de la cuenta) e índices únicos parciales por correo y usuario activos.
-- `updated_at` se actualiza con el trigger `task_set_updated_at` y `app_user_set_updated_at` (BEFORE UPDATE).
+- Tabla `project`. Proyectos por usuario con borrado lógico (`state_project`) y nombre único por usuario entre los activos.
+- Tabla `focus_session`. Sesiones de pomodoro/descanso con `status`, `planned_seconds`, `remaining_seconds`, `started_at`, `ends_at` y `ended_at`; un solo registro activo por usuario.
+- `updated_at` se actualiza con los triggers `task_set_updated_at`, `app_user_set_updated_at`, `project_set_updated_at` y `focus_session_set_updated_at`.
+- `focus_session_increment_task` suma un pomodoro a `task.completed_pomodoros` exactamente una vez al completar una sesión.
 - Sin columna de anotación; la app no la usa.
 
 ## Git
@@ -106,8 +135,9 @@
 - Archivos en `snake_case`, comentarios y textos de usuario en español, identificadores y logs en inglés.
 
 ## Verificación (última ejecución)
-- Backend: `npm run typecheck` sin errores; `npm test` 72 de 72; `npm run test:integration` 1 de 1; `npm run build` OK.
-- Frontend: `npm run build` OK; `npm test` 13 de 13.
+- Backend (T2 de Etapa 3): `npm run typecheck` sin errores; `npm test` 108 de 108; `npm run build` OK.
+- Frontend (T2 de Etapa 3): `npm test` 15 de 15; `npm run build` OK.
+- Backend (Etapa 2, ejecución anterior): `npm run test:integration` 1 de 1.
 - Rendimiento (servidor local, `/api/health` con `SELECT 1`): 73 485 peticiones, 0 fallos, **7 343 req/s** con concurrencia 100 durante 10 s (latencia media 13,5 ms, p95 20,9 ms).
 ## Decisiones y supuestos
 - Duraciones: 30 min de pomodoro, 5 de descanso corto y 15 de descanso largo, tomadas de la captura de ajustes. Supuesto, no confirmado.
@@ -125,3 +155,8 @@
 - Sin sesión, la cabecera no ocupa espacio en el flujo y la tarjeta de acceso se centra en el viewport con `min-height: 100vh`.
 - Editar una tarea reutiliza `TaskForm` con `initialTask` y una `key` por tarea para reiniciar sus campos.
 - Un `401` en cualquier petición de tareas cierra la sesión local y devuelve a la pantalla de acceso.
+- Etapa 3: sin Web Push, VAPID, service worker ni suscripciones. Las notificaciones del sistema solo se muestran con la app abierta; con la pestaña cerrada el backend completa la sesión y el estado se recupera al reabrir.
+- Los proyectos se archivan con borrado lógico; sus tareas activas quedan sin proyecto y el historial de sesiones conserva la referencia.
+- El proyecto de una tarea es opcional. En `PATCH /api/tasks/:id`, si `projectId` no se envía se conserva el proyecto actual; si se envía `null`, se desasigna.
+- La creación rápida de proyecto desde el formulario actualiza la lista y deja el proyecto seleccionado.
+- Archivar un proyecto cierra el formulario de tarea abierto para evitar una selección inválida.

@@ -1,19 +1,22 @@
-// Componente raíz: temporizador, cuenta del usuario y lista de tareas
+// Componente raíz: temporizador, cuenta del usuario, proyectos y lista de tareas
 import { useEffect, useState } from 'react';
 import Navbar from './components/navbar.jsx';
 import Timer from './components/timer.jsx';
 import TaskForm from './components/task_form.jsx';
 import TaskList from './components/task_list.jsx';
+import ProjectManager from './components/project_manager.jsx';
 import AuthScreen from './components/auth_screen.jsx';
 import { useAuth } from './context/auth_context.jsx';
-import { taskApi } from './services/api.js';
+import { taskApi, projectApi } from './services/api.js';
 
 const App = () => {
   const { isAuthenticated, clearSession } = useAuth();
   const [tasks, setTasks] = useState([]);
+  const [projects, setProjects] = useState([]);
   const [activeTaskId, setActiveTaskId] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState(null);
+  const [isProjectManagerOpen, setIsProjectManagerOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   // Si la sesión expiró (401), la limpia y vuelve a la pantalla de acceso
@@ -25,23 +28,33 @@ const App = () => {
     setErrorMessage(error.message);
   };
 
-  // Carga las tareas con sesión activa y las limpia al cerrar sesión o eliminar la cuenta
+  // Cierra la sesión ante un 401 y relanza el error para que el formulario lo muestre
+  const throwActionError = (error) => {
+    if (error.statusCode === 401) {
+      clearSession();
+    }
+    throw error;
+  };
+
+  // Carga tareas y proyectos con sesión activa y los limpia al cerrar sesión
   useEffect(() => {
     if (!isAuthenticated) {
       setTasks([]);
+      setProjects([]);
       setActiveTaskId(null);
       setIsFormOpen(false);
       setEditingTaskId(null);
+      setIsProjectManagerOpen(false);
       setErrorMessage('');
       return undefined;
     }
 
     let isActive = true;
-    taskApi
-      .list()
-      .then((list) => {
+    Promise.all([taskApi.list(), projectApi.list()])
+      .then(([taskList, projectList]) => {
         if (isActive) {
-          setTasks(list);
+          setTasks(taskList);
+          setProjects(projectList);
         }
       })
       .catch((error) => {
@@ -126,6 +139,54 @@ const App = () => {
     }
   };
 
+  // Crea un proyecto y lo deja disponible en el formulario de tareas
+  const createProject = async (name) => {
+    try {
+      const project = await projectApi.create({ name });
+      setProjects((current) =>
+        [...current, project].sort((first, second) => first.name.localeCompare(second.name))
+      );
+      setErrorMessage('');
+      return project;
+    } catch (error) {
+      throwActionError(error);
+    }
+  };
+
+  // Renombra un proyecto y actualiza la lista
+  const renameProject = async (project, name) => {
+    try {
+      const updatedProject = await projectApi.update(project.id, { name });
+      setProjects((current) =>
+        current
+          .map((item) => (item.id === updatedProject.id ? updatedProject : item))
+          .sort((first, second) => first.name.localeCompare(second.name))
+      );
+      setErrorMessage('');
+      return updatedProject;
+    } catch (error) {
+      throwActionError(error);
+    }
+  };
+
+  // Archiva un proyecto y desasocia sus tareas en la interfaz
+  const archiveProject = async (project) => {
+    try {
+      await projectApi.remove(project.id);
+      setProjects((current) => current.filter((item) => item.id !== project.id));
+      setTasks((current) =>
+        current.map((task) =>
+          task.project?.id === project.id ? { ...task, project: null } : task
+        )
+      );
+      setIsFormOpen(false);
+      setEditingTaskId(null);
+      setErrorMessage('');
+    } catch (error) {
+      throwActionError(error);
+    }
+  };
+
   const activeTask = tasks.find((task) => task.id === activeTaskId);
   const editingTask = tasks.find((task) => task.id === editingTaskId) ?? null;
   const isTaskFormOpen = isFormOpen || Boolean(editingTask);
@@ -144,15 +205,31 @@ const App = () => {
         <>
           <Timer onPomodoroFinished={completePomodoro} />
 
-          {activeTask && <p className="active-task">{activeTask.title}</p>}
+          {activeTask && (
+            <p className="active-task">
+              <span>{activeTask.title}</span>
+              {activeTask.project && (
+                <span className="active-task__project">{activeTask.project.name}</span>
+              )}
+            </p>
+          )}
 
           <section className="glass-card tasks-panel">
             <div className="d-flex justify-content-between align-items-center mb-3">
               <h2 className="tasks-title">Tareas</h2>
               {!isTaskFormOpen && (
-                <button type="button" className="glass-button" onClick={startCreating}>
-                  Agregar tarea
-                </button>
+                <div className="d-flex gap-2">
+                  <button
+                    type="button"
+                    className="glass-button"
+                    onClick={() => setIsProjectManagerOpen(true)}
+                  >
+                    Proyectos
+                  </button>
+                  <button type="button" className="glass-button" onClick={startCreating}>
+                    Agregar tarea
+                  </button>
+                </div>
               )}
             </div>
 
@@ -160,6 +237,9 @@ const App = () => {
               <TaskForm
                 key={editingTask ? `edit-${editingTask.id}` : 'new'}
                 initialTask={editingTask}
+                projects={projects}
+                onCreateProject={createProject}
+                onManageProjects={() => setIsProjectManagerOpen(true)}
                 onSave={editingTask ? updateTask : createTask}
                 onCancel={closeForm}
               />
@@ -183,6 +263,16 @@ const App = () => {
             <span>/ {totalEstimated}</span>
           </footer>
         </>
+      )}
+
+      {isProjectManagerOpen && isAuthenticated && (
+        <ProjectManager
+          projects={projects}
+          onCreate={createProject}
+          onRename={renameProject}
+          onArchive={archiveProject}
+          onClose={() => setIsProjectManagerOpen(false)}
+        />
       )}
     </div>
   );

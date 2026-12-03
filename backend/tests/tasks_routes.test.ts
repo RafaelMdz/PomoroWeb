@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken';
 import { createApp } from '../src/app';
 import { env } from '../src/config/env';
 import { taskService, Task } from '../src/modules/tasks';
+import { ProjectError } from '../src/modules/projects';
 import { AppError } from '../src/shared/utils/app_error';
 import { classifyError } from '../src/shared/utils/http_response';
 
@@ -107,6 +108,7 @@ describe('edición de tarea PATCH /api/tasks/:id', () => {
       estimatedPomodoros: 5,
       completedPomodoros: 2,
       isCompleted: false,
+      project: null,
       createdAt: new Date('2026-11-27T00:00:00.000Z'),
       updatedAt: new Date('2026-11-27T01:00:00.000Z'),
     };
@@ -134,9 +136,76 @@ describe('edición de tarea PATCH /api/tasks/:id', () => {
         estimatedPomodoros: 5,
         completedPomodoros: 2,
         isCompleted: false,
+        project: null,
         createdAt: '2026-11-27T00:00:00.000Z',
         updatedAt: '2026-11-27T01:00:00.000Z',
       },
+    });
+  });
+});
+
+describe('creación de tarea con proyecto', () => {
+  test('POST /api/tasks envía el projectId y devuelve la tarea con su proyecto', async () => {
+    let receivedUserId = 0;
+    let receivedProjectId: unknown;
+    const fakeCreatedTask: Task = {
+      id: 20,
+      title: 'Leer',
+      estimatedPomodoros: 2,
+      completedPomodoros: 0,
+      isCompleted: false,
+      project: { id: 3, name: 'Trabajo' },
+      createdAt: new Date('2026-12-02T00:00:00.000Z'),
+      updatedAt: new Date('2026-12-02T00:00:00.000Z'),
+    };
+    taskService.create = async (userId, input) => {
+      receivedUserId = userId;
+      receivedProjectId = input.projectId;
+      return fakeCreatedTask;
+    };
+    const baseUrl = await startTestServer();
+
+    const response = await fetch(`${baseUrl}/api/tasks`, {
+      method: 'POST',
+      headers: buildAuthHeaders(31, true),
+      body: JSON.stringify({ title: 'Leer', estimatedPomodoros: 2, projectId: 3 }),
+    });
+
+    assert.equal(response.status, 201);
+    assert.equal(receivedUserId, 31);
+    assert.equal(receivedProjectId, 3);
+    assert.deepEqual(await response.json(), {
+      status: 'ok',
+      data: {
+        id: 20,
+        title: 'Leer',
+        estimatedPomodoros: 2,
+        completedPomodoros: 0,
+        isCompleted: false,
+        project: { id: 3, name: 'Trabajo' },
+        createdAt: '2026-12-02T00:00:00.000Z',
+        updatedAt: '2026-12-02T00:00:00.000Z',
+      },
+    });
+  });
+
+  test('POST /api/tasks con un proyecto ajeno responde 404', async () => {
+    taskService.create = async () => {
+      throw new ProjectError(404, 'Proyecto no encontrado');
+    };
+    const baseUrl = await startTestServer();
+
+    const response = await fetch(`${baseUrl}/api/tasks`, {
+      method: 'POST',
+      headers: buildAuthHeaders(1, true),
+      body: JSON.stringify({ title: 'Leer', projectId: 99 }),
+    });
+
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), {
+      statusCode: 404,
+      error: true,
+      message: 'Proyecto no encontrado',
     });
   });
 });

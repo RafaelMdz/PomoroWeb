@@ -1,4 +1,5 @@
 // Reglas de negocio y validación de las tareas por usuario
+import { projectService } from '../projects';
 import taskRepository from './task_repository';
 import { CreateTaskInput, Task, TaskError, UpdateTaskInput } from './task_types';
 
@@ -32,6 +33,20 @@ const assertValidEstimate = (estimate: unknown): number => {
   return estimate;
 };
 
+// Valida el proyecto opcional: undefined = no cambiar, null = quitar, número = asignar
+const cleanProjectId = (projectId: unknown): number | null | undefined => {
+  if (projectId === undefined) {
+    return undefined;
+  }
+  if (projectId === null) {
+    return null;
+  }
+  if (typeof projectId !== 'number' || !Number.isInteger(projectId) || projectId <= 0) {
+    throw new TaskError(400, 'El proyecto seleccionado no es válido');
+  }
+  return projectId;
+};
+
 // Si la tarea no existe (o pertenece a otro usuario o fue borrada) lanza error 404
 const ensureTaskFound = (task: Task | null): Task => {
   if (!task) {
@@ -47,24 +62,44 @@ const taskService = {
     return taskRepository.findAll(userId);
   },
 
-  // Crea una tarea del usuario validando el nombre y los pomodoros estimados (por defecto 1)
+  // Crea una tarea del usuario validando nombre, pomodoros y proyecto opcional
   create: async (userId: number, input: CreateTaskInput): Promise<Task> => {
     assertValidUserId(userId);
-    const title = cleanTitle(input.title);
+    const title = cleanTitle(input?.title);
     const estimatedPomodoros =
-      input.estimatedPomodoros === undefined ? 1 : assertValidEstimate(input.estimatedPomodoros);
+      input?.estimatedPomodoros === undefined ? 1 : assertValidEstimate(input.estimatedPomodoros);
+    const projectId = cleanProjectId(input?.projectId) ?? null;
 
-    return taskRepository.create(userId, title, estimatedPomodoros);
+    if (projectId !== null) {
+      await projectService.getById(userId, projectId);
+    }
+
+    return taskRepository.create(userId, title, estimatedPomodoros, projectId);
   },
 
-  // Modifica el nombre y los pomodoros estimados de una tarea activa del usuario
+  // Modifica el nombre, los pomodoros estimados y el proyecto de una tarea activa del usuario
   update: async (userId: number, id: number, input: UpdateTaskInput): Promise<Task> => {
     assertValidUserId(userId);
     assertValidId(id);
-    const title = cleanTitle(input.title);
-    const estimatedPomodoros = assertValidEstimate(input.estimatedPomodoros);
+    const title = cleanTitle(input?.title);
+    const estimatedPomodoros = assertValidEstimate(input?.estimatedPomodoros);
+    const projectId = cleanProjectId(input?.projectId);
+    const hasProjectId = input?.projectId !== undefined;
 
-    return ensureTaskFound(await taskRepository.update(userId, id, title, estimatedPomodoros));
+    if (projectId !== undefined && projectId !== null) {
+      await projectService.getById(userId, projectId);
+    }
+
+    return ensureTaskFound(
+      await taskRepository.update(
+        userId,
+        id,
+        title,
+        estimatedPomodoros,
+        projectId ?? null,
+        hasProjectId
+      )
+    );
   },
 
   // Marca o desmarca una tarea del usuario como terminada

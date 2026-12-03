@@ -23,8 +23,13 @@ const TaskList = ({ tasks, activeTaskId, onSelect, onToggleCompleted, onEdit, on
             aria-pressed={task.id === activeTaskId}
             onClick={() => onSelect(task.id)}
           >
-            <span className={task.isCompleted ? 'task-title task-title--done' : 'task-title'}>
-              {task.title}
+            <span className="task-title-group">
+              <span className={task.isCompleted ? 'task-title task-title--done' : 'task-title'}>
+                {task.title}
+              </span>
+              {task.project && (
+                <span className="task-project-badge">{task.project.name}</span>
+              )}
             </span>
             <span className="task-progress">
               {task.completedPomodoros} / {task.estimatedPomodoros}

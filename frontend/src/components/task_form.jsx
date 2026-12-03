@@ -1,4 +1,4 @@
-// Formulario para crear o editar una tarea con nombre y pomodoros estimados
+// Formulario para crear o editar una tarea con nombre, pomodoros y proyecto
 import { useState } from 'react';
 
 // Convierte cualquier valor en un entero de al menos 1; si no es válido, devuelve 1
@@ -7,11 +7,25 @@ const toPositiveInteger = (value) => {
   return Number.isFinite(number) && number >= 1 ? number : 1;
 };
 
-const TaskForm = ({ initialTask = null, onSave, onCancel }) => {
+const TaskForm = ({
+  initialTask = null,
+  projects = [],
+  onCreateProject,
+  onManageProjects = () => {},
+  onSave,
+  onCancel,
+}) => {
   const [title, setTitle] = useState(initialTask?.title ?? '');
   const [estimatedPomodoros, setEstimatedPomodoros] = useState(
     String(initialTask?.estimatedPomodoros ?? 1)
   );
+  const [projectId, setProjectId] = useState(
+    initialTask?.project ? String(initialTask.project.id) : ''
+  );
+  const [isCreatingProject, setIsCreatingProject] = useState(false);
+  const [newProjectName, setNewProjectName] = useState('');
+  const [projectError, setProjectError] = useState('');
+  const [isSavingProject, setIsSavingProject] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   const isEditing = Boolean(initialTask);
@@ -26,6 +40,28 @@ const TaskForm = ({ initialTask = null, onSave, onCancel }) => {
     setEstimatedPomodoros((current) => String(toPositiveInteger(current)));
   };
 
+  // Crea un proyecto desde el formulario y lo deja seleccionado
+  const handleCreateProject = async () => {
+    const name = newProjectName.trim();
+    if (!name) {
+      setProjectError('Escribe un nombre para el proyecto');
+      return;
+    }
+
+    setIsSavingProject(true);
+    setProjectError('');
+    try {
+      const project = await onCreateProject(name);
+      setProjectId(String(project.id));
+      setNewProjectName('');
+      setIsCreatingProject(false);
+    } catch (error) {
+      setProjectError(error.message);
+    } finally {
+      setIsSavingProject(false);
+    }
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
 
@@ -35,7 +71,11 @@ const TaskForm = ({ initialTask = null, onSave, onCancel }) => {
     }
 
     try {
-      await onSave({ title: title.trim(), estimatedPomodoros: toPositiveInteger(estimatedPomodoros) });
+      await onSave({
+        title: title.trim(),
+        estimatedPomodoros: toPositiveInteger(estimatedPomodoros),
+        projectId: projectId === '' ? null : Number(projectId),
+      });
     } catch (error) {
       setErrorMessage(error.message);
     }
@@ -51,6 +91,62 @@ const TaskForm = ({ initialTask = null, onSave, onCancel }) => {
         onChange={(event) => setTitle(event.target.value)}
         aria-label="Nombre de la tarea"
       />
+
+      <div className="project-control">
+        <label className="project-label" htmlFor="task-project">Proyecto</label>
+        <div className="project-select-row">
+          <select
+            id="task-project"
+            className="task-input project-select"
+            value={projectId}
+            onChange={(event) => setProjectId(event.target.value)}
+          >
+            <option value="">Sin proyecto</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>{project.name}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="glass-button"
+            onClick={() => setIsCreatingProject((open) => !open)}
+          >
+            {isCreatingProject ? 'Cancelar' : 'Nuevo'}
+          </button>
+          <button type="button" className="glass-button" onClick={onManageProjects}>
+            Gestionar
+          </button>
+        </div>
+
+        {isCreatingProject && (
+          <div className="project-inline-form">
+            <input
+              className="task-input"
+              type="text"
+              placeholder="Nombre del proyecto"
+              value={newProjectName}
+              onChange={(event) => setNewProjectName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  handleCreateProject();
+                }
+              }}
+              aria-label="Nombre del nuevo proyecto"
+            />
+            <button
+              type="button"
+              className="glass-button glass-button--strong"
+              onClick={handleCreateProject}
+              disabled={isSavingProject}
+            >
+              {isSavingProject ? 'Creando...' : 'Crear'}
+            </button>
+          </div>
+        )}
+
+        {projectError && <p className="task-error" role="alert">{projectError}</p>}
+      </div>
 
       <div className="estimate-control">
         <span>Pomodoros estimados</span>
