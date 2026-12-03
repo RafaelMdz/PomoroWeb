@@ -5,6 +5,7 @@ import Timer from './components/timer.jsx';
 import TaskForm from './components/task_form.jsx';
 import TaskList from './components/task_list.jsx';
 import ProjectManager from './components/project_manager.jsx';
+import ReportView from './components/report_view.jsx';
 import AuthScreen from './components/auth_screen.jsx';
 import { useAuth } from './context/auth_context.jsx';
 import { useSessionTimer } from './hooks/use_session_timer.js';
@@ -30,6 +31,7 @@ const App = () => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [isProjectManagerOpen, setIsProjectManagerOpen] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [notificationPermission, setNotificationPermission] = useState(getNotificationPermission);
   const [soundPlayer] = useState(createSoundPlayer);
@@ -101,6 +103,7 @@ const App = () => {
       setIsFormOpen(false);
       setEditingTaskId(null);
       setIsProjectManagerOpen(false);
+      setIsReportOpen(false);
       setErrorMessage('');
       return undefined;
     }
@@ -266,6 +269,7 @@ const App = () => {
         isSoundMuted={isSoundMuted}
         isSoundSupported={isSoundSupported()}
         onToggleSound={toggleSound}
+        onOpenReports={() => setIsReportOpen(true)}
       />
 
       {!isAuthenticated ? (
@@ -362,6 +366,13 @@ const App = () => {
           onRename={renameProject}
           onArchive={archiveProject}
           onClose={() => setIsProjectManagerOpen(false)}
+        />
+      )}
+
+      {isReportOpen && isAuthenticated && (
+        <ReportView
+          onClose={() => setIsReportOpen(false)}
+          onUnauthorized={clearSession}
         />
       )}
     </div>

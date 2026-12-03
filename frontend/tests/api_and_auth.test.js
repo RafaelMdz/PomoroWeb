@@ -10,6 +10,7 @@ import {
   taskApi,
   projectApi,
   sessionApi,
+  reportApi,
 } from '../src/services/api.js';
 
 // Simula localStorage en Node para probar sin navegador
@@ -314,6 +315,34 @@ describe('projectApi', () => {
 
     assert.ok(calls[3].url.endsWith('/projects/4'));
     assert.equal(calls[3].method, 'DELETE');
+  });
+});
+
+describe('reportApi', () => {
+  test('pide el resumen con rango y desplazamiento en la ruta', async () => {
+    globalThis.localStorage.setItem('token', 'jwt-activo');
+    let calledUrl = '';
+    let calledOptions = null;
+
+    globalThis.fetch = async (url, options = {}) => {
+      calledUrl = url;
+      calledOptions = options;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'ok', data: { totals: {} } }),
+      };
+    };
+
+    const summary = await reportApi.getSummary({ range: 'month', offset: -1 });
+
+    assert.ok(
+      calledUrl.endsWith('/reports/summary?range=month&offset=-1')
+    );
+    assert.equal(calledOptions.method ?? 'GET', 'GET');
+    assert.equal(calledOptions.headers.Authorization, 'Bearer jwt-activo');
+    assert.equal(calledOptions.headers['X-Time-Zone'] != null, true);
+    assert.deepEqual(summary, { totals: {} });
   });
 });
 

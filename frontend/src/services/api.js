@@ -169,3 +169,12 @@ export const sessionApi = {
   // Cancela una sesión sin sumar estadísticas
   cancel: async (id) => (await apiRequest(`/sessions/${id}/cancel`, { method: 'PATCH' })).data,
 };
+
+// Funciones para la sección de reportes (/api/reports)
+export const reportApi = {
+  // Trae el resumen del periodo pedido
+  getSummary: async ({ range, offset }) => {
+    const parameters = new URLSearchParams({ range, offset: String(offset) });
+    return (await apiRequest(`/reports/summary?${parameters.toString()}`)).data;
+  },
+};

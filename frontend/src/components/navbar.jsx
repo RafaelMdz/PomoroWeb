@@ -16,6 +16,7 @@ const Navbar = ({
   isSoundMuted = false,
   isSoundSupported = true,
   onToggleSound,
+  onOpenReports,
 }) => {
   const { user, isAuthenticated, logout, deleteAccount } = useAuth();
   const [errorMessage, setErrorMessage] = useState('');
@@ -68,6 +69,15 @@ const Navbar = ({
 
       {isAuthenticated && (
         <div className="app-user">
+          <button
+            type="button"
+            className="app-user__toggle report-button"
+            onClick={onOpenReports}
+          >
+            <i className="bi bi-bar-chart"></i>
+            <span>Reporte</span>
+          </button>
+
           <button
             type="button"
             className={`app-user__toggle sound-button ${isSoundMuted ? 'sound-button--muted' : ''}`}

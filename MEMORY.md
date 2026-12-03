@@ -3,9 +3,9 @@
 ## Estado actual
 - **Etapa 1 (en curso, sin aprobar):** las 6 tareas están implementadas y se corrigieron los detalles pedidos. Falta la revisión visual en el navegador y la aprobación de la etapa.
 - **Etapa 2 (en curso):** base de datos lista (el usuario ejecutó el script: tabla `app_user`, columna `task.user_id`, índices parciales). Las 8 tareas están completadas; falta la revisión visual y la aprobación de la etapa.
-- **Etapa 3 (en curso):** T1, T2, T3, T4, T5, T6 y T7 completadas. T1: módulo `projects` y scripts SQL. T2: tareas asociadas a proyectos. T3: motor de sesiones backend y planificador. T4: temporizador frontend persistente, contador diario y aviso al reabrir. T5: notificaciones locales del navegador con la app abierta. T6: sonidos de fin de sesión con Web Audio y control de silencio. T7: reportes backend por semana, mes, año y 5 años. La base ya tiene `project`, `focus_session` y el trigger `focus_session_increment_task` (verificado); faltan los triggers `project_set_updated_at` y `focus_session_set_updated_at` (no bloquean T4–T7). El resto de tareas de la etapa sigue pendiente.
+- **Etapa 3 (en curso):** T1, T2, T3, T4, T5, T6, T7 y T8 completadas. T1: módulo `projects` y scripts SQL. T2: tareas asociadas a proyectos. T3: motor de sesiones backend y planificador. T4: temporizador frontend persistente, contador diario y aviso al reabrir. T5: notificaciones locales del navegador con la app abierta. T6: sonidos de fin de sesión con Web Audio y control de silencio. T7: reportes backend por semana, mes, año y 5 años. T8: pantalla de reportes con tarjetas y gráfico. La base ya tiene `project`, `focus_session` y el trigger `focus_session_increment_task` (verificado); faltan los triggers `project_set_updated_at` y `focus_session_set_updated_at` (no bloquean T4–T8). El resto de tareas de la etapa sigue pendiente.
 - **Spec 001** (Verificación de Estado del Sistema y Manejo de Errores): implementada. Archivos en `specs/001-estado-y-errores/` (`spec.md`, `plan.md`, `tasks.md`).
-- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1; crear los triggers `project_set_updated_at` y `focus_session_set_updated_at` que faltan en la base; T8: pantalla de reportes con gráficos en el frontend.
+- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1; crear los triggers `project_set_updated_at` y `focus_session_set_updated_at` que faltan en la base; T9: detalle semanal.
 
 ## Etapa 1: tareas
 1. **Infraestructura backend y conexión a BD:** hecha. Arranque sin bloquearse por la BD (`backend/src/server.ts`), verificación con `SELECT 1` y timeout de 5 s (`backend/src/config/db.ts`). Confirmado en uso con Insomnia.
@@ -136,6 +136,16 @@
    - `app.ts`: monta `/api/reports`.
    - Pruebas: `reports_service.test.ts`, `reports_routes.test.ts` y la integración real `tests/integration/reports_flow.test.ts`.
 
+8. **T8. Pantalla de reportes con gráficos (hecha):**
+   - `frontend/src/services/api.js`: `reportApi.getSummary({ range, offset })` contra `/api/reports/summary`.
+   - `frontend/src/utils/report_view.js`: conversión de segundos a horas, etiquetas de periodo e intervalos y datos para Chart.js con una serie por proyecto.
+   - `frontend/src/components/report_view.jsx`: ventana con tarjetas (horas enfocadas, días con actividad y racha), selector Semana/Mes/Año/5 años, navegación entre periodos, gráfico de barras apiladas y estados de carga, error y sin actividad.
+   - `frontend/src/components/navbar.jsx`: botón “Reporte”.
+   - `frontend/src/App.jsx`: abre y cierra la ventana de reportes.
+   - `frontend/src/styles/global.css`: estilos de la ventana, tarjetas, selectores y gráfico.
+   - La pestaña “Detalle” aparece deshabilitada hasta T9; “Ranking” queda fuera.
+   - Pruebas: `frontend/tests/report_view.test.js` y `reportApi` en `api_and_auth.test.js` (14 pruebas nuevas; 58 en total).
+
 ## Endpoints de autenticación
 - `POST /api/auth/register`: crea una cuenta (`email`, `username`, `password`) y devuelve `{ user, token }`.
 - `POST /api/auth/login`: inicia sesión (`identifier` = correo o usuario, `password`) y devuelve `{ user, token }`.
@@ -204,9 +214,9 @@
 - Archivos en `snake_case`, comentarios y textos de usuario en español, identificadores y logs en inglés.
 
 ## Verificación (última ejecución)
-- Backend (T7): `npm run typecheck` sin errores; `npm test` 161 de 161.
+- Backend (sin cambios en T8): `npm run typecheck` sin errores; `npm test` 161 de 161.
 - Backend (integración T7): `npm run test:integration` 4 de 4.
-- Frontend (sin cambios en T7): `npm test` 44 de 44; `npm run build` OK.
+- Frontend (T8): `npm test` 58 de 58; `npm run build` OK.
 - Base de datos (consulta de solo lectura): existen `project`, `focus_session` y el trigger `focus_session_increment_task`; faltan `project_set_updated_at` y `focus_session_set_updated_at`.
 - Backend (Etapa 2, ejecución anterior): `npm run test:integration` 1 de 1.
 - Rendimiento (servidor local, `/api/health` con `SELECT 1`): 73 485 peticiones, 0 fallos, **7 343 req/s** con concurrencia 100 durante 10 s (latencia media 13,5 ms, p95 20,9 ms).
@@ -243,3 +253,4 @@
 - T6 genera los sonidos con Web Audio API (sin archivos) y guarda el silencio en `localStorage` del navegador como preferencia global, no por usuario.
 - Los reportes solo cuentan pomodoros `completed`; el tiempo enfocado suma `planned_seconds`. La racha cuenta días consecutivos con al menos un pomodoro y se corta si el último día es anterior a ayer.
 - Los periodos del reporte usan la fecha local de `X-Time-Zone`: semana de lunes a domingo, mes agrupado por semanas, año por meses y 5 años por años (el actual y los cuatro anteriores).
+- La vista de reportes muestra barras apiladas por proyecto y horas con un decimal. La flecha “siguiente” se desactiva en el periodo actual para no navegar al futuro. La pestaña “Detalle” queda deshabilitada hasta T9.

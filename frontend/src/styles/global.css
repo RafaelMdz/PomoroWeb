@@ -591,6 +591,163 @@ body[data-mode='long_break'] {
   cursor: not-allowed;
 }
 
+/* Botón de reporte en la cabecera */
+.report-button {
+  padding: 6px 14px;
+}
+
+/* Ventana de reportes */
+.report-view {
+  max-width: 760px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.report-view__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.report-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 16px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.report-tab {
+  flex: 1;
+  border: 0;
+  border-radius: 999px;
+  padding: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.9rem;
+}
+
+.report-tab.active {
+  background: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.report-tab:disabled {
+  opacity: 0.45;
+}
+
+/* Tarjetas de totales del periodo */
+.report-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.report-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 10px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  text-align: center;
+}
+
+.report-card i {
+  font-size: 1.2rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.report-card strong {
+  font-size: 1.6rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-card span {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* Selector de rango y navegación entre periodos */
+.report-range-tabs {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  margin-left: auto;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.report-range {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.85rem;
+}
+
+.report-range.active {
+  background: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+}
+
+.report-period {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.report-period__arrow {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.report-period__arrow:disabled {
+  opacity: 0.4;
+}
+
+.report-period span {
+  font-weight: 600;
+}
+
+.report-chart {
+  height: 320px;
+}
+
+.report-status {
+  margin: 24px 0;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+@media (max-width: 520px) {
+  .report-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .report-view {
+    padding: 20px;
+  }
+}
+
 /* Foco visible para el teclado */
 .mode-tab:focus-visible,
 .timer-primary:focus-visible,
@@ -599,7 +756,11 @@ body[data-mode='long_break'] {
 .project-select:focus-visible,
 .task-icon-button:focus-visible,
 .task-name:focus-visible,
-.task-input:focus-visible {
+.task-input:focus-visible,
+.report-button:focus-visible,
+.report-tab:focus-visible,
+.report-range:focus-visible,
+.report-period__arrow:focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 3px;
 }
