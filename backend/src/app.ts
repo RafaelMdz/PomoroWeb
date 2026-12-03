@@ -13,6 +13,7 @@ import { taskRouter } from './modules/tasks';
 import { authRouter } from './modules/auth';
 import { projectRouter } from './modules/projects';
 import { sessionRouter } from './modules/sessions';
+import { reportRouter } from './modules/reports';
 
 // Tamaño máximo del cuerpo JSON: evita que una petición enorme consuma memoria
 const JSON_BODY_LIMIT = '16kb';
@@ -46,11 +47,12 @@ export const createApp = (
     res.status(503).json(buildErrorResponse(503, 'Servicio no disponible'));
   });
 
-  // Rutas de los módulos de autenticación, tareas, proyectos y sesiones
+  // Rutas de los módulos de autenticación, tareas, proyectos, sesiones y reportes
   app.use('/api/auth', authRouter);
   app.use('/api/tasks', taskRouter);
   app.use('/api/projects', projectRouter);
   app.use('/api/sessions', sessionRouter);
+  app.use('/api/reports', reportRouter);
 
   // Estos dos deben ir al final: el 404 atrapa rutas inexistentes y el de errores atrapa los fallos
   app.use(notFoundMiddleware);

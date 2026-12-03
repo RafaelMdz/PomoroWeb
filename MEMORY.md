@@ -3,9 +3,9 @@
 ## Estado actual
 - **Etapa 1 (en curso, sin aprobar):** las 6 tareas están implementadas y se corrigieron los detalles pedidos. Falta la revisión visual en el navegador y la aprobación de la etapa.
 - **Etapa 2 (en curso):** base de datos lista (el usuario ejecutó el script: tabla `app_user`, columna `task.user_id`, índices parciales). Las 8 tareas están completadas; falta la revisión visual y la aprobación de la etapa.
-- **Etapa 3 (en curso):** T1, T2, T3, T4, T5 y T6 completadas. T1: módulo `projects` y scripts SQL. T2: tareas asociadas a proyectos. T3: motor de sesiones backend y planificador. T4: temporizador frontend persistente, contador diario y aviso al reabrir. T5: notificaciones locales del navegador con la app abierta. T6: sonidos de fin de sesión con Web Audio y control de silencio. La base ya tiene `project`, `focus_session` y el trigger `focus_session_increment_task` (verificado); faltan los triggers `project_set_updated_at` y `focus_session_set_updated_at` (no bloquean T4, T5 ni T6). El resto de tareas de la etapa sigue pendiente.
+- **Etapa 3 (en curso):** T1, T2, T3, T4, T5, T6 y T7 completadas. T1: módulo `projects` y scripts SQL. T2: tareas asociadas a proyectos. T3: motor de sesiones backend y planificador. T4: temporizador frontend persistente, contador diario y aviso al reabrir. T5: notificaciones locales del navegador con la app abierta. T6: sonidos de fin de sesión con Web Audio y control de silencio. T7: reportes backend por semana, mes, año y 5 años. La base ya tiene `project`, `focus_session` y el trigger `focus_session_increment_task` (verificado); faltan los triggers `project_set_updated_at` y `focus_session_set_updated_at` (no bloquean T4–T7). El resto de tareas de la etapa sigue pendiente.
 - **Spec 001** (Verificación de Estado del Sistema y Manejo de Errores): implementada. Archivos en `specs/001-estado-y-errores/` (`spec.md`, `plan.md`, `tasks.md`).
-- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1; crear los triggers `project_set_updated_at` y `focus_session_set_updated_at` que faltan en la base; T7: reportes backend por semana, mes, año y 5 años.
+- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1; crear los triggers `project_set_updated_at` y `focus_session_set_updated_at` que faltan en la base; T8: pantalla de reportes con gráficos en el frontend.
 
 ## Etapa 1: tareas
 1. **Infraestructura backend y conexión a BD:** hecha. Arranque sin bloquearse por la BD (`backend/src/server.ts`), verificación con `SELECT 1` y timeout de 5 s (`backend/src/config/db.ts`). Confirmado en uso con Insomnia.
@@ -127,6 +127,15 @@
    - `frontend/src/styles/global.css`: estilos del botón de altavoz.
    - Pruebas: `frontend/tests/sounds.test.js` (10 pruebas nuevas; 44 en total).
 
+7. **T7. Reportes backend por periodo (hecha):**
+   - `backend/src/modules/reports/`: `report_types.ts`, `report_repository.ts`, `report_service.ts`, `report_controller.ts`, `report_router.ts` e `index.ts`.
+   - Endpoint `GET /api/reports/summary?range=week|month|year|five_years&offset=0`, protegido con JWT, con la zona horaria en `X-Time-Zone`.
+   - Calcula totales (`pomodoros`, `focusSeconds`, `daysAccessed`, `currentStreak`), desglose por proyecto y series del gráfico con intervalos vacíos incluidos.
+   - Agrupación: semana por días, mes por semanas, año por meses y 5 años por años; `offset` navega al periodo anterior o siguiente.
+   - Solo cuentan sesiones `completed` de tipo `pomodoro`; descansos, saltadas y canceladas quedan fuera.
+   - `app.ts`: monta `/api/reports`.
+   - Pruebas: `reports_service.test.ts`, `reports_routes.test.ts` y la integración real `tests/integration/reports_flow.test.ts`.
+
 ## Endpoints de autenticación
 - `POST /api/auth/register`: crea una cuenta (`email`, `username`, `password`) y devuelve `{ user, token }`.
 - `POST /api/auth/login`: inicia sesión (`identifier` = correo o usuario, `password`) y devuelve `{ user, token }`.
@@ -154,6 +163,9 @@
 - `PATCH /api/sessions/:id/complete`: completa una sesión vencida.
 - `PATCH /api/sessions/:id/skip`: salta una sesión sin sumar estadísticas.
 - `PATCH /api/sessions/:id/cancel`: cancela una sesión sin sumar estadísticas.
+
+## Endpoints de reportes (protegidos con JWT)
+- `GET /api/reports/summary`: resumen del periodo (`range`: `week`, `month`, `year` o `five_years`; `offset` entero opcional). Usa `X-Time-Zone` para los límites de los días. Devuelve `period`, `totals`, `projects` y `buckets`.
 
 ## Correcciones aplicadas
 - **Inicio de sesiones:** el `INSERT` de `focus_session` usaba `$5` como entero en las columnas y como intervalo en `ends_at`; PostgreSQL lo rechazaba con `42P08` (tipos inconsistentes) y el botón Iniciar devolvía 500. Ahora el cálculo usa `$5::int * interval '1 second'` (`session_repository.ts`). Prueba de integración nueva: `backend/tests/integration/sessions_flow.test.ts`, que inicia pomodoro con `taskId`, descanso corto y descanso largo contra PostgreSQL.
@@ -192,9 +204,9 @@
 - Archivos en `snake_case`, comentarios y textos de usuario en español, identificadores y logs en inglés.
 
 ## Verificación (última ejecución)
-- Backend (sin cambios en T6): `npm run typecheck` sin errores; `npm test` 139 de 139.
-- Backend (corrección del inicio de sesiones): `npm run test:integration` 2 de 2.
-- Frontend (T6): `npm test` 44 de 44; `npm run build` OK.
+- Backend (T7): `npm run typecheck` sin errores; `npm test` 161 de 161.
+- Backend (integración T7): `npm run test:integration` 4 de 4.
+- Frontend (sin cambios en T7): `npm test` 44 de 44; `npm run build` OK.
 - Base de datos (consulta de solo lectura): existen `project`, `focus_session` y el trigger `focus_session_increment_task`; faltan `project_set_updated_at` y `focus_session_set_updated_at`.
 - Backend (Etapa 2, ejecución anterior): `npm run test:integration` 1 de 1.
 - Rendimiento (servidor local, `/api/health` con `SELECT 1`): 73 485 peticiones, 0 fallos, **7 343 req/s** con concurrencia 100 durante 10 s (latencia media 13,5 ms, p95 20,9 ms).
@@ -229,3 +241,5 @@
 - El contador diario sale de `todayPomodoros` y usa `X-Time-Zone` en cada petición.
 - T5 muestra notificaciones locales solo con la app abierta; si la sesión terminó con la pestaña cerrada no hay aviso retroactivo, solo el aviso interno al reabrir.
 - T6 genera los sonidos con Web Audio API (sin archivos) y guarda el silencio en `localStorage` del navegador como preferencia global, no por usuario.
+- Los reportes solo cuentan pomodoros `completed`; el tiempo enfocado suma `planned_seconds`. La racha cuenta días consecutivos con al menos un pomodoro y se corta si el último día es anterior a ayer.
+- Los periodos del reporte usan la fecha local de `X-Time-Zone`: semana de lunes a domingo, mes agrupado por semanas, año por meses y 5 años por años (el actual y los cuatro anteriores).
