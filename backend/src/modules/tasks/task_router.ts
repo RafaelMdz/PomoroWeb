@@ -12,7 +12,6 @@ taskRouter.get('/', taskController.list);
 taskRouter.post('/', taskController.create);
 taskRouter.patch('/:id', taskController.update);
 taskRouter.patch('/:id/complete', taskController.setCompleted);
-taskRouter.patch('/:id/pomodoro', taskController.addPomodoro);
 taskRouter.patch('/:id/softDelete', taskController.remove);
 
 export default taskRouter;

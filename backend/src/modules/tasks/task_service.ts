@@ -62,6 +62,13 @@ const taskService = {
     return taskRepository.findAll(userId);
   },
 
+  // Busca una tarea activa del usuario y lanza 404 si no existe
+  getById: async (userId: number, id: number): Promise<Task> => {
+    assertValidUserId(userId);
+    assertValidId(id);
+    return ensureTaskFound(await taskRepository.findById(userId, id));
+  },
+
   // Crea una tarea del usuario validando nombre, pomodoros y proyecto opcional
   create: async (userId: number, input: CreateTaskInput): Promise<Task> => {
     assertValidUserId(userId);
@@ -110,13 +117,6 @@ const taskService = {
       throw new TaskError(400, 'El estado de la tarea debe ser verdadero o falso');
     }
     return ensureTaskFound(await taskRepository.setCompleted(userId, id, isCompleted));
-  },
-
-  // Suma un pomodoro completado a una tarea del usuario
-  addCompletedPomodoro: async (userId: number, id: number): Promise<Task> => {
-    assertValidUserId(userId);
-    assertValidId(id);
-    return ensureTaskFound(await taskRepository.incrementCompletedPomodoros(userId, id));
   },
 
   // Borra de forma lógica una tarea del usuario

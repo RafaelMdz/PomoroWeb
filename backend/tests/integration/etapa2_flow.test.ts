@@ -134,7 +134,7 @@ test('flujo completo de cuentas, edición de tareas y aislamiento entre usuarios
   assert.equal(editedTask.body.data.title, 'Tarea editada');
   assert.equal(editedTask.body.data.estimatedPomodoros, 5);
 
-  // 5. Completar y sumar un pomodoro
+  // 5. Completar la tarea
   const completedTask = await patchJson(
     `/api/tasks/${firstTaskId}/complete`,
     { isCompleted: true },
@@ -142,14 +142,6 @@ test('flujo completo de cuentas, edición de tareas y aislamiento entre usuarios
   );
   assert.equal(completedTask.status, 200);
   assert.equal(completedTask.body.data.isCompleted, true);
-
-  const pomodoroTask = await requestWithToken(
-    `/api/tasks/${firstTaskId}/pomodoro`,
-    'PATCH',
-    firstToken
-  );
-  assert.equal(pomodoroTask.status, 200);
-  assert.equal(pomodoroTask.body.data.completedPomodoros, 1);
 
   // 6. Cada usuario solo ve y edita sus propias tareas
   const firstList = await requestWithToken('/api/tasks', 'GET', firstToken);

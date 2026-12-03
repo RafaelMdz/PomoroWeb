@@ -3,9 +3,9 @@
 ## Estado actual
 - **Etapa 1 (en curso, sin aprobar):** las 6 tareas están implementadas y se corrigieron los detalles pedidos. Falta la revisión visual en el navegador y la aprobación de la etapa.
 - **Etapa 2 (en curso):** base de datos lista (el usuario ejecutó el script: tabla `app_user`, columna `task.user_id`, índices parciales). Las 8 tareas están completadas; falta la revisión visual y la aprobación de la etapa.
-- **Etapa 3 (en curso):** T1 y T2 completadas. T1: módulo `projects` y scripts SQL. T2: tareas asociadas a proyectos en backend y frontend. Falta que el usuario ejecute `backend/database/stage3_migration.sql`; el resto de tareas de la etapa sigue pendiente.
+- **Etapa 3 (en curso):** T1, T2 y T3 completadas. T1: módulo `projects` y scripts SQL. T2: tareas asociadas a proyectos en backend y frontend. T3: motor de sesiones backend y planificador. Falta que el usuario ejecute `backend/database/stage3_migration.sql`; el resto de tareas de la etapa sigue pendiente.
 - **Spec 001** (Verificación de Estado del Sistema y Manejo de Errores): implementada. Archivos en `specs/001-estado-y-errores/` (`spec.md`, `plan.md`, `tasks.md`).
-- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1; ejecutar los scripts de la Etapa 3.
+- **Pendientes:** revisión visual del frontend; prueba del caso 404 de tarea inexistente contra la base de datos; aprobación de la Etapa 1; ejecutar los scripts de la Etapa 3; T4: conectar el temporizador del frontend a `/api/sessions`.
 
 ## Etapa 1: tareas
 1. **Infraestructura backend y conexión a BD:** hecha. Arranque sin bloquearse por la BD (`backend/src/server.ts`), verificación con `SELECT 1` y timeout de 5 s (`backend/src/config/db.ts`). Confirmado en uso con Insomnia.
@@ -39,7 +39,7 @@
    - `backend/tests/auth_routes.test.ts`: 10 pruebas de integración (validaciones 400, registro 201, duplicado 409, login 200, logout y eliminación sin token 401, y rutas protegidas con token válido).
 5. **Adaptación del módulo `tasks` — aislamiento por usuario y edición (hecha):**
    - `backend/src/modules/tasks/task_types.ts`: nuevo tipo `UpdateTaskInput` (`title`, `estimatedPomodoros`), reexportado en `index.ts`.
-   - `backend/src/modules/tasks/task_repository.ts`: todas las consultas (`findAll`, `create`, `update`, `setCompleted`, `incrementCompletedPomodoros`, `softDelete`) filtran por `user_id` y `state_task = true` usando `result.rows` (aprovecha el índice compuesto parcial `task_active_user_created_idx`).
+   - `backend/src/modules/tasks/task_repository.ts`: todas las consultas (`findAll`, `create`, `update`, `setCompleted`, `softDelete`) filtran por `user_id` y `state_task = true` usando `result.rows` (aprovecha el índice compuesto parcial `task_active_user_created_idx`).
    - `backend/src/modules/tasks/task_service.ts`: valida `userId` en todas las operaciones y agrega `update(userId, id, input)` para editar nombre y pomodoros estimados (devuelve `404` si la tarea no existe o pertenece a otro usuario).
    - `backend/src/modules/tasks/task_controller.ts` y `task_router.ts`: aplica `authMiddleware` a todo `/api/tasks`, toma `userId` de `req.user.userId` y agrega `PATCH /api/tasks/:id`.
    - `backend/tests/tasks_service.test.ts` y `backend/tests/tasks_routes.test.ts`: actualizados y ampliados con pruebas de protección JWT (`401`), aislamiento por `userId` y edición de tarea (`PATCH /api/tasks/:id`).
@@ -56,7 +56,7 @@
    - `frontend/src/App.jsx`: usa `useAuth`; muestra el temporizador siempre y la pantalla de acceso cuando no hay sesión; carga las tareas al iniciar sesión, las limpia al cerrarla, abre el formulario en modo edición y cierra la sesión automáticamente ante un `401`.
    - `frontend/src/styles/global.css`: cabecera con marca y cuenta, botón de peligro, pantalla de acceso, acciones por tarea y botón deshabilitado.
 8. **Pruebas automatizadas y verificación de rendimiento (hecha):**
-   - `backend/tests/integration/etapa2_flow.test.ts`: prueba de integración real contra PostgreSQL (registro de dos cuentas, login por correo y por usuario, crear/editar/completar/pomodoro de tareas, aislamiento entre usuarios con `404` al editar una tarea ajena, eliminación de cuenta con sus tareas y login rechazado después). Limpia de verdad las filas creadas.
+   - `backend/tests/integration/etapa2_flow.test.ts`: prueba de integración real contra PostgreSQL (registro de dos cuentas, login por correo y por usuario, crear/editar/completar tareas, aislamiento entre usuarios con `404` al editar una tarea ajena, eliminación de cuenta con sus tareas y login rechazado después). Limpia de verdad las filas creadas.
    - `backend/tests/auth_service.test.ts`: 3 pruebas nuevas (usuario de más de 30 caracteres, contraseña de más de 72 y `identifier` que no es texto).
    - `backend/scripts/load_test.ts` y script `npm run loadtest`: prueba de carga sin dependencias con concurrencia y duración configurables (`LOAD_TEST_URL`, `LOAD_TEST_CONCURRENCY`, `LOAD_TEST_DURATION_SECONDS`).
    - `backend/package.json`: scripts `test:integration` y `loadtest`.
@@ -80,6 +80,19 @@
    - `global.css`: estilos del selector, la etiqueta, la ventana de proyectos y el foco visible.
    - Pruebas: `projects_service.test.ts` (`getById`), `tasks_service.test.ts` (asociación y validaciones), `tasks_routes.test.ts` (`projectId` y `404`) y `frontend/tests/api_and_auth.test.js` (`projectApi` y `projectId`).
 
+3. **T3. Motor de sesiones backend y planificador (hecha):**
+   - `backend/src/modules/sessions/`: `session_types.ts`, `session_repository.ts`, `session_service.ts`, `session_controller.ts`, `session_router.ts`, `session_scheduler.ts` e `index.ts`.
+   - Endpoints: `GET /api/sessions/state`, `POST /api/sessions`, y `PATCH /api/sessions/:id/pause|resume|complete|skip|cancel`.
+   - Duraciones fijas: 30 min pomodoro, 5 min descanso corto y 15 min descanso largo. Una sola sesión activa por usuario; el índice único de la base es la última defensa.
+   - `sessionService.start` valida la tarea opcional con `taskService.getById` y guarda `task_id`/`project_id`.
+   - Pausar guarda el tiempo restante; reanudar recalcula `ends_at`; completar solo se permite cuando la sesión ya venció (con 1 s de margen) o ya estaba completada; saltar y cancelar no suman estadísticas.
+   - `completeDueSessions` completa sesiones vencidas con `FOR UPDATE SKIP LOCKED`; `server.ts` arranca `startSessionScheduler` cada 10 s.
+   - `GET /api/sessions/state` devuelve sesión activa, última sesión, pomodoros de hoy (según `X-Time-Zone`), duraciones y `serverTime`.
+   - `authRepository.softDeleteAccount` ahora cancela las sesiones activas al eliminar la cuenta.
+   - Se eliminó `PATCH /api/tasks/:id/pomodoro` y el método `addCompletedPomodoro`; el incremento lo hace el trigger `focus_session_increment_task`.
+   - Pruebas: `sessions_service.test.ts`, `sessions_routes.test.ts`, `session_scheduler.test.ts` y `time_zone.test.ts`.
+   - Pendiente consciente: el temporizador actual del frontend todavía llama a `/api/tasks/:id/pomodoro`; T4 lo conectará a `/api/sessions`.
+
 ## Endpoints de autenticación
 - `POST /api/auth/register`: crea una cuenta (`email`, `username`, `password`) y devuelve `{ user, token }`.
 - `POST /api/auth/login`: inicia sesión (`identifier` = correo o usuario, `password`) y devuelve `{ user, token }`.
@@ -91,7 +104,6 @@
 - `POST /api/tasks`: crea una tarea del usuario (`title`, `estimatedPomodoros` opcional por defecto 1, `projectId` opcional).
 - `PATCH /api/tasks/:id`: edita el nombre (`title`), los pomodoros estimados (`estimatedPomodoros`) y el proyecto (`projectId` opcional) de una tarea del usuario. Si `projectId` no se envía, el proyecto actual se conserva; si se envía `null`, se desasigna.
 - `PATCH /api/tasks/:id/complete`: marca o desmarca como terminada (body `isCompleted`).
-- `PATCH /api/tasks/:id/pomodoro`: suma un pomodoro completado.
 - `PATCH /api/tasks/:id/softDelete`: borrado lógico.
 
 ## Endpoints de proyectos (protegidos con JWT)
@@ -99,6 +111,15 @@
 - `POST /api/projects`: crea un proyecto (`name`).
 - `PATCH /api/projects/:id`: renombra un proyecto (`name`).
 - `DELETE /api/projects/:id`: archiva el proyecto y desasigna sus tareas activas.
+
+## Endpoints de sesiones (protegidos con JWT)
+- `GET /api/sessions/state`: devuelve `activeSession`, `lastSession`, `todayPomodoros`, `durations` y `serverTime`. Usa `X-Time-Zone` para el conteo diario.
+- `POST /api/sessions`: inicia una sesión (`sessionType`: `pomodoro`, `short_break` o `long_break`; `taskId` opcional para pomodoro).
+- `PATCH /api/sessions/:id/pause`: pausa una sesión en curso.
+- `PATCH /api/sessions/:id/resume`: reanuda una sesión pausada.
+- `PATCH /api/sessions/:id/complete`: completa una sesión vencida.
+- `PATCH /api/sessions/:id/skip`: salta una sesión sin sumar estadísticas.
+- `PATCH /api/sessions/:id/cancel`: cancela una sesión sin sumar estadísticas.
 
 ## Correcciones aplicadas
 - **Confirmación de contraseña:** al crear una cuenta se pide repetir la contraseña; si no coinciden, se muestra el error y no se envía al servidor (`auth_screen.jsx`).
@@ -119,7 +140,7 @@
 - Tabla `task`. Columnas clave: `is_completed` (terminada), `state_task` (borrado lógico: `true` activa, `false` borrada), `user_id` (dueño) y `project_id` (proyecto opcional).
 - Tabla `app_user`. Columnas clave: `password_hash` (bcrypt), `state_user` (borrado lógico de la cuenta) e índices únicos parciales por correo y usuario activos.
 - Tabla `project`. Proyectos por usuario con borrado lógico (`state_project`) y nombre único por usuario entre los activos.
-- Tabla `focus_session`. Sesiones de pomodoro/descanso con `status`, `planned_seconds`, `remaining_seconds`, `started_at`, `ends_at` y `ended_at`; un solo registro activo por usuario.
+- Tabla `focus_session`. Sesiones de pomodoro/descanso con `session_type`, `status`, `planned_seconds`, `remaining_seconds`, `task_id`, `project_id`, `started_at`, `ends_at` y `ended_at`; un solo registro activo por usuario. El planificador completa las vencidas cada 10 s.
 - `updated_at` se actualiza con los triggers `task_set_updated_at`, `app_user_set_updated_at`, `project_set_updated_at` y `focus_session_set_updated_at`.
 - `focus_session_increment_task` suma un pomodoro a `task.completed_pomodoros` exactamente una vez al completar una sesión.
 - Sin columna de anotación; la app no la usa.
@@ -135,8 +156,8 @@
 - Archivos en `snake_case`, comentarios y textos de usuario en español, identificadores y logs en inglés.
 
 ## Verificación (última ejecución)
-- Backend (T2 de Etapa 3): `npm run typecheck` sin errores; `npm test` 108 de 108; `npm run build` OK.
-- Frontend (T2 de Etapa 3): `npm test` 15 de 15; `npm run build` OK.
+- Backend (T3 de Etapa 3): `npm run typecheck` sin errores; `npm test` 139 de 139; `npm run build` OK.
+- Frontend (T2 de Etapa 3, sin cambios en T3): `npm test` 15 de 15; `npm run build` OK.
 - Backend (Etapa 2, ejecución anterior): `npm run test:integration` 1 de 1.
 - Rendimiento (servidor local, `/api/health` con `SELECT 1`): 73 485 peticiones, 0 fallos, **7 343 req/s** con concurrencia 100 durante 10 s (latencia media 13,5 ms, p95 20,9 ms).
 ## Decisiones y supuestos
@@ -160,3 +181,8 @@
 - El proyecto de una tarea es opcional. En `PATCH /api/tasks/:id`, si `projectId` no se envía se conserva el proyecto actual; si se envía `null`, se desasigna.
 - La creación rápida de proyecto desde el formulario actualiza la lista y deja el proyecto seleccionado.
 - Archivar un proyecto cierra el formulario de tarea abierto para evitar una selección inválida.
+- El backend es la fuente de verdad del tiempo. El frontend (T4) calculará el restante desde `endsAt` y `serverTime`, no con un contador local.
+- Duraciones fijas: 30/5/15 minutos. Una sola sesión activa por usuario; completar solo se permite cuando la sesión venció (1 s de margen); saltar y cancelar no suman.
+- El conteo diario usa `X-Time-Zone`; si falta o es inválida, se usa UTC.
+- El planificador arranca con el servidor y completa las sesiones vencidas cada 10 s, aunque la pestaña esté cerrada.
+- El temporizador actual del frontend todavía llama a `/api/tasks/:id/pomodoro`; T4 lo conectará a `/api/sessions`.

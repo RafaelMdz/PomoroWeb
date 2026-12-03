@@ -12,6 +12,7 @@ import { errorMiddleware, notFoundMiddleware } from './shared/middlewares/error_
 import { taskRouter } from './modules/tasks';
 import { authRouter } from './modules/auth';
 import { projectRouter } from './modules/projects';
+import { sessionRouter } from './modules/sessions';
 
 // Tamaño máximo del cuerpo JSON: evita que una petición enorme consuma memoria
 const JSON_BODY_LIMIT = '16kb';
@@ -28,6 +29,7 @@ export const createApp = (
     cors({
       origin: env.frontendUrl,
       credentials: true,
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Time-Zone'],
     })
   );
   // Convierte el cuerpo de las peticiones de JSON a objetos, con un límite de tamaño
@@ -44,10 +46,11 @@ export const createApp = (
     res.status(503).json(buildErrorResponse(503, 'Servicio no disponible'));
   });
 
-  // Rutas de los módulos de autenticación, tareas y proyectos
+  // Rutas de los módulos de autenticación, tareas, proyectos y sesiones
   app.use('/api/auth', authRouter);
   app.use('/api/tasks', taskRouter);
   app.use('/api/projects', projectRouter);
+  app.use('/api/sessions', sessionRouter);
 
   // Estos dos deben ir al final: el 404 atrapa rutas inexistentes y el de errores atrapa los fallos
   app.use(notFoundMiddleware);

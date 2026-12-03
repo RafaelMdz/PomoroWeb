@@ -35,12 +35,6 @@ const taskController = {
     res.status(200).json({ status: 'ok', data: task });
   },
 
-  // Suma un pomodoro completado a la tarea del usuario
-  addPomodoro: async (req: Request, res: Response) => {
-    const task = await taskService.addCompletedPomodoro(getUserId(req), Number(req.params.id));
-    res.status(200).json({ status: 'ok', data: task });
-  },
-
   // Borra la tarea del usuario de forma lógica
   remove: async (req: Request, res: Response) => {
     await taskService.remove(getUserId(req), Number(req.params.id));

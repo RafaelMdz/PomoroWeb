@@ -263,17 +263,6 @@ describe('endpoints de tareas con datos inválidos', () => {
     assert.equal(response.status, 400);
   });
 
-  test('PATCH de pomodoro con id cero responde 400', async () => {
-    const baseUrl = await startTestServer();
-
-    const response = await fetch(`${baseUrl}/api/tasks/0/pomodoro`, {
-      method: 'PATCH',
-      headers: buildAuthHeaders(1),
-    });
-
-    assert.equal(response.status, 400);
-  });
-
   test('softDelete con id inválido responde 400', async () => {
     const baseUrl = await startTestServer();
 

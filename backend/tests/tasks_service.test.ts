@@ -152,12 +152,36 @@ describe('validación y aislamiento en taskService', () => {
     await assert.rejects(taskService.setCompleted(1, 0, true), isTaskErrorWithStatus(400));
   });
 
-  test('addCompletedPomodoro rechaza un id inválido con 400', async () => {
-    await assert.rejects(taskService.addCompletedPomodoro(1, -1), isTaskErrorWithStatus(400));
-  });
-
   test('remove rechaza un id que no es entero con 400', async () => {
     await assert.rejects(taskService.remove(1, 2.5), isTaskErrorWithStatus(400));
+  });
+});
+
+describe('consulta de una tarea por id', () => {
+  test('getById rechaza un id inválido con 400', async () => {
+    await assert.rejects(taskService.getById(1, 0), isTaskErrorWithStatus(400));
+  });
+
+  test('getById devuelve 404 si la tarea no existe', async () => {
+    taskRepository.findById = async () => null;
+
+    await assert.rejects(taskService.getById(1, 8), isTaskErrorWithStatus(404));
+  });
+
+  test('getById devuelve la tarea con su proyecto', async () => {
+    let receivedUserId = 0;
+    let receivedId = 0;
+    taskRepository.findById = async (userId, id) => {
+      receivedUserId = userId;
+      receivedId = id;
+      return buildFakeTask({ id, project: { id: 3, name: 'Trabajo' } });
+    };
+
+    const task = await taskService.getById(4, 8);
+
+    assert.equal(receivedUserId, 4);
+    assert.equal(receivedId, 8);
+    assert.deepEqual(task.project, { id: 3, name: 'Trabajo' });
   });
 });
 

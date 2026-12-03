@@ -2,6 +2,7 @@
 import { createApp } from './app';
 import { env } from './config/env';
 import { checkDbConnectionWithTimeout } from './config/db';
+import { startSessionScheduler } from './modules/sessions';
 
 // Crea la aplicación usando la verificación real de la base de datos
 const app = createApp(() => checkDbConnectionWithTimeout());
@@ -9,6 +10,8 @@ const app = createApp(() => checkDbConnectionWithTimeout());
 // Levanta el servidor en el puerto configurado
 const server = app.listen(env.port, () => {
   console.log(`Server started successfully on http://localhost:${env.port}`);
+  // Completa las sesiones vencidas aunque el frontend esté cerrado
+  startSessionScheduler();
 });
 
 // Si el servidor no puede arrancar (por ejemplo, el puerto está ocupado), muestra el error y se cierra

@@ -42,6 +42,18 @@ const taskRepository = {
     return result.rows.map(mapRowToTask);
   },
 
+  // Busca una tarea activa del usuario por su id
+  findById: async (userId: number, id: number): Promise<Task | null> => {
+    const result = await pool.query<TaskRow>(
+      `SELECT ${TASK_SELECT_COLUMNS}
+       FROM task t
+       ${TASK_PROJECT_JOIN}
+       WHERE t.id = $1 AND t.user_id = $2 AND t.state_task = true`,
+      [id, userId]
+    );
+    return firstTaskOrNull(result.rows);
+  },
+
   // Guarda una tarea nueva asignada al usuario y devuelve la tarea creada
   create: async (
     userId: number,
@@ -102,23 +114,6 @@ const taskRepository = {
        FROM updated_task t
        ${TASK_PROJECT_JOIN}`,
       [id, userId, isCompleted]
-    );
-    return firstTaskOrNull(result.rows);
-  },
-
-  // Suma un pomodoro completado a una tarea del usuario
-  incrementCompletedPomodoros: async (userId: number, id: number): Promise<Task | null> => {
-    const result = await pool.query<TaskRow>(
-      `WITH updated_task AS (
-         UPDATE task
-         SET completed_pomodoros = completed_pomodoros + 1
-         WHERE id = $1 AND user_id = $2 AND state_task = true
-         RETURNING *
-       )
-       SELECT ${TASK_SELECT_COLUMNS}
-       FROM updated_task t
-       ${TASK_PROJECT_JOIN}`,
-      [id, userId]
     );
     return firstTaskOrNull(result.rows);
   },

@@ -55,6 +55,12 @@ const authRepository = {
          UPDATE task
          SET state_task = false
          WHERE user_id IN (SELECT id FROM deactivated_user) AND state_task = true
+       ),
+       cancelled_sessions AS (
+         UPDATE focus_session
+         SET status = 'cancelled', ended_at = now()
+         WHERE user_id IN (SELECT id FROM deactivated_user)
+           AND status IN ('running', 'paused')
        )
        SELECT id FROM deactivated_user`,
       [userId]
